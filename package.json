@@ -1,0 +1,43 @@
+{
+  "name": "ro-multi-browser",
+  "version": "1.0.0",
+  "description": "Electron multi-browser with 4 active simultaneous panes and encrypted password manager",
+  "main": "src/main.js",
+  "scripts": {
+    "start": "electron .",
+    "smoke-test": "electron . --smoke-test",
+    "build:exe": "electron-builder --win portable"
+  },
+  "keywords": [
+    "electron",
+    "multi-browser",
+    "password-manager"
+  ],
+  "license": "MIT",
+  "build": {
+    "appId": "com.musgaum.romulti",
+    "productName": "RO-Multi",
+    "asar": false,
+    "files": [
+      "src/**/*",
+      "assets/**/*",
+      "package.json"
+    ],
+    "win": {
+      "icon": "assets/icon.png",
+      "target": [
+        {
+          "target": "portable",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "artifactName": "RO-Multi.exe"
+    }
+  },
+  "devDependencies": {
+    "electron": "^45.8.2",
+    "electron-builder": "^26.18.0"
+  }
+}

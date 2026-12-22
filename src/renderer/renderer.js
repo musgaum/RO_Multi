@@ -1,0 +1,751 @@
+const panesGrid = document.getElementById('panes-grid');
+const layoutButtons = Array.from(document.querySelectorAll('.layout-btn'));
+const reloadAllBtn = document.getElementById('reload-all-btn');
+const openPasswordsBtn = document.getElementById('open-passwords-btn');
+const openSettingsBtn = document.getElementById('open-settings-btn');
+const togglePaneToolbarsBtn = document.getElementById('toggle-pane-toolbars-btn');
+const toggleMainBarBtn = document.getElementById('toggle-main-bar-btn');
+const restoreMainBarBtn = document.getElementById('restore-main-bar-btn');
+const passwordsCountBadge = document.getElementById('passwords-count-badge');
+
+// Settings modal elements
+const settingsModal = document.getElementById('settings-modal');
+const closeSettingsBtn = document.getElementById('close-settings-btn');
+const barPosButtons = Array.from(document.querySelectorAll('.bar-pos-btn'));
+const chkHidePaneToolbars = document.getElementById('chk-hide-pane-toolbars');
+const chkHideMainBar = document.getElementById('chk-hide-main-bar');
+const chkMinimizeToTray = document.getElementById('chk-minimize-to-tray');
+const chkTabletServer = document.getElementById('chk-tablet-server');
+const tabletUrlsBox = document.getElementById('tablet-urls-box');
+const appVersionLabel = document.getElementById('app-version-label');
+const checkUpdatesBtn = document.getElementById('check-updates-btn');
+const updateStatusText = document.getElementById('update-status-text');
+const updateBanner = document.getElementById('update-banner');
+const updateBannerText = document.getElementById('update-banner-text');
+const updateBannerClose = document.getElementById('update-banner-close');
+const updateBannerLater = document.getElementById('update-banner-later');
+const updateBannerOpen = document.getElementById('update-banner-open');
+const resetDefaultUrlsBtn = document.getElementById('reset-default-urls-btn');
+const autoCharControls = [1, 2, 3, 4].map((n) => ({
+  paneId: n,
+  chk: document.getElementById(`chk-auto-char-${n}`),
+  input: document.getElementById(`input-auto-char-${n}`),
+  datalist: document.getElementById(`datalist-auto-char-${n}`)
+}));
+
+// Save banner elements
+const saveBanner = document.getElementById('save-banner');
+const saveBannerTitle = document.getElementById('save-banner-title');
+const saveBannerOrigin = document.getElementById('save-banner-origin');
+const saveBannerUsername = document.getElementById('save-banner-username');
+const saveBannerPassword = document.getElementById('save-banner-password');
+const saveBannerTogglePass = document.getElementById('save-banner-toggle-pass');
+const saveBannerClose = document.getElementById('save-banner-close');
+const saveBannerIgnore = document.getElementById('save-banner-ignore');
+const saveBannerConfirm = document.getElementById('save-banner-confirm');
+
+// Modal elements
+const passwordsModal = document.getElementById('passwords-modal');
+const closeModalBtn = document.getElementById('close-modal-btn');
+const passwordsSearch = document.getElementById('passwords-search');
+const toggleNewPasswordBtn = document.getElementById('toggle-new-password-btn');
+const passwordForm = document.getElementById('password-form');
+const formEntryId = document.getElementById('form-entry-id');
+const formUrl = document.getElementById('form-url');
+const formUsername = document.getElementById('form-username');
+const formPassword = document.getElementById('form-password');
+const formTogglePass = document.getElementById('form-toggle-pass');
+const formPane = document.getElementById('form-pane');
+const formCancelBtn = document.getElementById('form-cancel-btn');
+const passwordsList = document.getElementById('passwords-list');
+
+const DEFAULT_URL = 'https://play.roclassicidle.com.br/';
+const panes = [];
+let appState = {
+  layout: 'grid-2x2',
+  barPosition: 'top',
+  hidePaneToolbars: false,
+  hideMainBar: false,
+  minimizeToTrayOnClose: false,
+  urls: [DEFAULT_URL, DEFAULT_URL, DEFAULT_URL, DEFAULT_URL],
+  autoCharacters: [
+    { enabled: false, name: '' },
+    { enabled: false, name: '' },
+    { enabled: false, name: '' },
+    { enabled: false, name: '' }
+  ]
+};
+let pendingBannerData = null;
+let pendingUpdateUrl = 'https://github.com/musgaum/RO_Multi';
+let cachedPasswords = [];
+let revealedIds = new Set();
+
+function normalizeUrlInput(raw) {
+  const value = String(raw || '').trim();
+  if (!value) return DEFAULT_URL;
+  if (/^https?:\/\//i.test(value) || value.startsWith('about:')) {
+    return value;
+  }
+  if (/^[a-z0-9-]+(\.[a-z0-9-]+)+(:\d+)?(\/.*)?$/i.test(value) || /^localhost(:\d+)?(\/.*)?$/i.test(value)) {
+    return `https://${value}`;
+  }
+  return `https://www.google.com/search?q=${encodeURIComponent(value)}`;
+}
+
+function getOriginSafe(url) {
+  try {
+    const parsed = new URL(url);
+    return parsed.origin && parsed.origin !== 'null' ? parsed.origin : '';
+  } catch {
+    return '';
+  }
+}
+
+function applyLayout(layout) {
+  const valid = ['grid-2x2', 'cols-4', 'rows-2'].includes(layout) ? layout : 'grid-2x2';
+  appState.layout = valid;
+  panesGrid.className = `panes-grid layout-${valid}`;
+  layoutButtons.forEach((btn) => {
+    btn.classList.toggle('active', btn.dataset.layout === valid);
+  });
+}
+
+function applyBarPosition(barPosition) {
+  const valid = ['top', 'left', 'right'].includes(barPosition) ? barPosition : 'top';
+  appState.barPosition = valid;
+  document.body.classList.remove('bar-top', 'bar-left', 'bar-right');
+  document.body.classList.add(`bar-${valid}`);
+  barPosButtons.forEach((btn) => {
+    btn.classList.toggle('active', btn.dataset.barPosition === valid);
+  });
+}
+
+function applyUiVisibility(hidePaneToolbars, hideMainBar) {
+  appState.hidePaneToolbars = Boolean(hidePaneToolbars);
+  appState.hideMainBar = Boolean(hideMainBar);
+  document.body.classList.toggle('hide-pane-toolbars', appState.hidePaneToolbars);
+  document.body.classList.toggle('hide-main-bar', appState.hideMainBar);
+  togglePaneToolbarsBtn.classList.toggle('active', appState.hidePaneToolbars);
+  toggleMainBarBtn.classList.toggle('active', appState.hideMainBar);
+  chkHidePaneToolbars.checked = appState.hidePaneToolbars;
+  chkHideMainBar.checked = appState.hideMainBar;
+}
+
+function togglePaneToolbars() {
+  applyUiVisibility(!appState.hidePaneToolbars, appState.hideMainBar);
+  window.api.state.save({ hidePaneToolbars: appState.hidePaneToolbars });
+}
+
+function toggleMainBar() {
+  applyUiVisibility(appState.hidePaneToolbars, !appState.hideMainBar);
+  window.api.state.save({ hideMainBar: appState.hideMainBar });
+}
+
+async function refreshPasswordsCache() {
+  cachedPasswords = await window.api.passwords.list();
+  passwordsCountBadge.textContent = String(cachedPasswords.length);
+  if (!passwordsModal.classList.contains('hidden')) {
+    renderPasswordsList();
+  }
+}
+
+function showSaveBanner(data, checkResult) {
+  pendingBannerData = {
+    ...data,
+    existingId: checkResult.existingId || null,
+    status: checkResult.status
+  };
+  saveBannerTitle.textContent =
+    checkResult.status === 'update' ? 'Atualizar senha salva?' : 'Salvar nova senha?';
+  saveBannerConfirm.textContent = checkResult.status === 'update' ? 'Atualizar' : 'Salvar';
+  saveBannerOrigin.textContent = `${data.origin} (Aba ${data.paneId})`;
+  saveBannerUsername.value = data.username || '';
+  saveBannerPassword.value = data.password || '';
+  saveBannerPassword.type = 'password';
+  saveBanner.classList.remove('hidden');
+}
+
+function hideSaveBanner() {
+  pendingBannerData = null;
+  saveBanner.classList.add('hidden');
+}
+
+function createPaneElement(index, initialUrl) {
+  const paneId = index + 1;
+  const paneEl = document.createElement('section');
+  paneEl.className = 'pane';
+  paneEl.dataset.paneId = String(paneId);
+
+  const toolbar = document.createElement('div');
+  toolbar.className = 'pane-toolbar';
+
+  const numPill = document.createElement('span');
+  numPill.className = 'pane-num';
+  numPill.textContent = String(paneId);
+
+  const backBtn = document.createElement('button');
+  backBtn.type = 'button';
+  backBtn.className = 'pane-btn';
+  backBtn.textContent = '◀';
+  backBtn.title = 'Voltar';
+
+  const forwardBtn = document.createElement('button');
+  forwardBtn.type = 'button';
+  forwardBtn.className = 'pane-btn';
+  forwardBtn.textContent = '▶';
+  forwardBtn.title = 'Avançar';
+
+  const reloadBtn = document.createElement('button');
+  reloadBtn.type = 'button';
+  reloadBtn.className = 'pane-btn';
+  reloadBtn.textContent = '↻';
+  reloadBtn.title = 'Recarregar aba';
+
+  const urlInput = document.createElement('input');
+  urlInput.type = 'text';
+  urlInput.className = 'pane-url-input';
+  urlInput.value = initialUrl;
+  urlInput.setAttribute('aria-label', `URL da aba ${paneId}`);
+
+  const muteBtn = document.createElement('button');
+  muteBtn.type = 'button';
+  muteBtn.className = 'pane-btn';
+  muteBtn.textContent = '🔊';
+  muteBtn.title = 'Silenciar/ativar áudio desta aba';
+
+  const maxBtn = document.createElement('button');
+  maxBtn.type = 'button';
+  maxBtn.className = 'pane-btn';
+  maxBtn.textContent = '⛶';
+  maxBtn.title = 'Maximizar/restaurar esta aba';
+
+  toolbar.append(numPill, backBtn, forwardBtn, reloadBtn, urlInput, muteBtn, maxBtn);
+
+  const webviewWrap = document.createElement('div');
+  webviewWrap.className = 'pane-webview-wrap';
+
+  const webview = document.createElement('webview');
+  webview.setAttribute('partition', `persist:pane-${paneId}`);
+  webview.setAttribute(
+    'webpreferences',
+    'backgroundThrottling=no, contextIsolation=yes, nodeIntegrationInSubFrames=yes'
+  );
+  webview.setAttribute('allowpopups', 'false');
+  webview.setAttribute('src', initialUrl);
+
+  webviewWrap.appendChild(webview);
+  paneEl.append(toolbar, webviewWrap);
+  panesGrid.appendChild(paneEl);
+
+  const paneObj = {
+    paneId,
+    index,
+    el: paneEl,
+    webview,
+    urlInput,
+    backBtn,
+    forwardBtn,
+    reloadBtn,
+    muteBtn,
+    maxBtn,
+    currentUrl: initialUrl,
+    muted: false
+  };
+
+  function updateNavButtons() {
+    try {
+      backBtn.disabled = !webview.canGoBack();
+      forwardBtn.disabled = !webview.canGoForward();
+    } catch {
+      // webview may not be ready yet
+    }
+  }
+
+  function handleUrlChange(newUrl) {
+    if (!newUrl || /^https:\/\/play\.roclassicidle\.com\.br\/quadro\.html/i.test(newUrl)) {
+      return;
+    }
+    paneObj.currentUrl = newUrl;
+    if (document.activeElement !== urlInput) {
+      urlInput.value = newUrl;
+    }
+    appState.urls[index] = newUrl;
+    if (!window.api.isSmokeTest()) {
+      window.api.state.save({ urls: appState.urls });
+    }
+    updateNavButtons();
+  }
+
+  urlInput.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') {
+      const target = normalizeUrlInput(urlInput.value);
+      urlInput.value = target;
+      webview.loadURL(target);
+      urlInput.blur();
+    }
+  });
+
+  backBtn.addEventListener('click', () => {
+    if (webview.canGoBack()) webview.goBack();
+  });
+
+  forwardBtn.addEventListener('click', () => {
+    if (webview.canGoForward()) webview.goForward();
+  });
+
+  reloadBtn.addEventListener('click', () => {
+    window.api.pane.reload(paneId);
+  });
+
+  muteBtn.addEventListener('click', () => {
+    paneObj.muted = !paneObj.muted;
+    webview.setAudioMuted(paneObj.muted);
+    muteBtn.textContent = paneObj.muted ? '🔇' : '🔊';
+  });
+
+  maxBtn.addEventListener('click', () => {
+    const isMax = paneEl.classList.contains('maximized');
+    panes.forEach((p) => {
+      p.el.classList.remove('maximized');
+      p.maxBtn.textContent = '⛶';
+    });
+    if (!isMax) {
+      paneEl.classList.add('maximized');
+      maxBtn.textContent = '🗗';
+    }
+  });
+
+  webview.addEventListener('did-navigate', (e) => {
+    if (e.isMainFrame !== false) handleUrlChange(e.url);
+  });
+  webview.addEventListener('did-navigate-in-page', (e) => {
+    if (e.isMainFrame !== false) handleUrlChange(e.url);
+  });
+  webview.addEventListener('dom-ready', () => {
+    updateNavButtons();
+  });
+
+  return paneObj;
+}
+
+// Password Manager Modal
+function openPasswordsModal() {
+  passwordsModal.classList.remove('hidden');
+  renderPasswordsList();
+}
+
+function closePasswordsModal() {
+  passwordsModal.classList.add('hidden');
+  resetPasswordForm();
+}
+
+function resetPasswordForm() {
+  passwordForm.classList.add('hidden');
+  formEntryId.value = '';
+  formUrl.value = '';
+  formUsername.value = '';
+  formPassword.value = '';
+  formPassword.type = 'password';
+  formPane.value = '';
+}
+
+function renderPasswordsList() {
+  const query = passwordsSearch.value.trim().toLowerCase();
+  const filtered = cachedPasswords.filter((entry) => {
+    if (!query) return true;
+    return (
+      (entry.origin || '').toLowerCase().includes(query) ||
+      (entry.url || '').toLowerCase().includes(query) ||
+      (entry.username || '').toLowerCase().includes(query)
+    );
+  });
+
+  passwordsList.innerHTML = '';
+  if (filtered.length === 0) {
+    const empty = document.createElement('div');
+    empty.className = 'empty-state';
+    empty.textContent = cachedPasswords.length === 0
+      ? 'Nenhuma senha salva ainda. Faça login em qualquer aba ou clique em "+ Nova Senha".'
+      : 'Nenhuma credencial encontrada para essa busca.';
+    passwordsList.appendChild(empty);
+    return;
+  }
+
+  filtered.forEach((entry) => {
+    const row = document.createElement('div');
+    row.className = 'cred-row';
+
+    const info = document.createElement('div');
+    info.className = 'cred-info';
+
+    const originEl = document.createElement('div');
+    originEl.className = 'cred-origin';
+    originEl.textContent = entry.origin || entry.url;
+
+    const metaEl = document.createElement('div');
+    metaEl.className = 'cred-meta';
+
+    const userSpan = document.createElement('span');
+    userSpan.textContent = `Usuário: ${entry.username || '(vazio)'}`;
+
+    const isRevealed = revealedIds.has(entry.id);
+    const passSpan = document.createElement('span');
+    passSpan.textContent = `Senha: ${isRevealed ? entry.password : '••••••••'}`;
+
+    metaEl.append(userSpan, passSpan);
+    if (entry.paneId) {
+      const paneSpan = document.createElement('span');
+      paneSpan.textContent = `Aba ${entry.paneId}`;
+      metaEl.appendChild(paneSpan);
+    }
+
+    info.append(originEl, metaEl);
+
+    const actions = document.createElement('div');
+    actions.className = 'cred-actions';
+
+    const revealBtn = document.createElement('button');
+    revealBtn.type = 'button';
+    revealBtn.className = 'action-btn';
+    revealBtn.textContent = isRevealed ? 'Ocultar' : 'Ver';
+    revealBtn.addEventListener('click', () => {
+      if (revealedIds.has(entry.id)) revealedIds.delete(entry.id);
+      else revealedIds.add(entry.id);
+      renderPasswordsList();
+    });
+
+    const copyUserBtn = document.createElement('button');
+    copyUserBtn.type = 'button';
+    copyUserBtn.className = 'action-btn';
+    copyUserBtn.textContent = 'Copiar Usuário';
+    copyUserBtn.addEventListener('click', () => {
+      navigator.clipboard.writeText(entry.username || '');
+    });
+
+    const copyPassBtn = document.createElement('button');
+    copyPassBtn.type = 'button';
+    copyPassBtn.className = 'action-btn';
+    copyPassBtn.textContent = 'Copiar Senha';
+    copyPassBtn.addEventListener('click', () => {
+      navigator.clipboard.writeText(entry.password || '');
+    });
+
+    const fillSelect = document.createElement('select');
+    fillSelect.className = 'action-btn';
+    fillSelect.title = 'Preencher em uma aba';
+    const defaultOpt = document.createElement('option');
+    defaultOpt.value = '';
+    defaultOpt.textContent = 'Preencher na Aba...';
+    fillSelect.appendChild(defaultOpt);
+    [1, 2, 3, 4].forEach((n) => {
+      const opt = document.createElement('option');
+      opt.value = String(n);
+      opt.textContent = `Aba ${n}`;
+      fillSelect.appendChild(opt);
+    });
+    fillSelect.addEventListener('change', () => {
+      const targetPane = panes.find((p) => p.paneId === Number(fillSelect.value));
+      if (targetPane) {
+        window.api.pane.autofill(targetPane.paneId, entry.username, entry.password);
+        closePasswordsModal();
+      }
+      fillSelect.value = '';
+    });
+
+    const editBtn = document.createElement('button');
+    editBtn.type = 'button';
+    editBtn.className = 'action-btn';
+    editBtn.textContent = 'Editar';
+    editBtn.addEventListener('click', () => {
+      formEntryId.value = entry.id;
+      formUrl.value = entry.url || entry.origin;
+      formUsername.value = entry.username || '';
+      formPassword.value = entry.password || '';
+      formPane.value = entry.paneId ? String(entry.paneId) : '';
+      passwordForm.classList.remove('hidden');
+    });
+
+    const deleteBtn = document.createElement('button');
+    deleteBtn.type = 'button';
+    deleteBtn.className = 'danger-btn';
+    deleteBtn.textContent = 'Excluir';
+    deleteBtn.addEventListener('click', async () => {
+      await window.api.passwords.remove(entry.id);
+      await refreshPasswordsCache();
+    });
+
+    actions.append(revealBtn, copyUserBtn, copyPassBtn, fillSelect, editBtn, deleteBtn);
+    row.append(info, actions);
+    passwordsList.appendChild(row);
+  });
+}
+
+// Event bindings
+layoutButtons.forEach((btn) => {
+  btn.addEventListener('click', () => {
+    applyLayout(btn.dataset.layout);
+    window.api.state.save({ layout: appState.layout });
+  });
+});
+
+reloadAllBtn.addEventListener('click', () => {
+  window.api.pane.reloadAll();
+});
+
+openPasswordsBtn.addEventListener('click', openPasswordsModal);
+closeModalBtn.addEventListener('click', closePasswordsModal);
+passwordsModal.addEventListener('click', (e) => {
+  if (e.target === passwordsModal) closePasswordsModal();
+});
+
+function renderTabletStatus(status) {
+  if (!status || !status.running) {
+    chkTabletServer.checked = false;
+    tabletUrlsBox.classList.add('hidden');
+    tabletUrlsBox.innerHTML = '';
+    return;
+  }
+  chkTabletServer.checked = true;
+  tabletUrlsBox.innerHTML = '';
+  const hint = document.createElement('div');
+  hint.style.color = '#94a3b8';
+  hint.textContent = 'Abra no navegador do tablet (mesmo Wi-Fi):';
+  tabletUrlsBox.appendChild(hint);
+  (status.urls || []).forEach((u) => {
+    const line = document.createElement('div');
+    line.textContent = u;
+    tabletUrlsBox.appendChild(line);
+  });
+  tabletUrlsBox.classList.remove('hidden');
+}
+
+function showUpdateBanner(info) {
+  if (!info || !info.hasUpdate) return;
+  pendingUpdateUrl = info.url || 'https://github.com/musgaum/RO_Multi';
+  updateBannerText.textContent = `Versão v${info.latestVersion} disponível (atual: v${info.currentVersion}).`;
+  updateBanner.classList.remove('hidden');
+}
+
+function hideUpdateBanner() {
+  updateBanner.classList.add('hidden');
+}
+
+chkTabletServer.addEventListener('change', async () => {
+  const status = await window.api.tablet.setEnabled(chkTabletServer.checked);
+  renderTabletStatus(status);
+});
+
+checkUpdatesBtn.addEventListener('click', async () => {
+  updateStatusText.textContent = 'Verificando...';
+  const res = await window.api.app.checkUpdates();
+  if (res.error) {
+    updateStatusText.textContent = `Erro: ${res.error}`;
+  } else if (res.hasUpdate) {
+    updateStatusText.textContent = `Nova versão v${res.latestVersion} disponível!`;
+    showUpdateBanner(res);
+  } else {
+    updateStatusText.textContent = `Você já está na versão mais recente (v${res.currentVersion}).`;
+  }
+});
+
+updateBannerClose.addEventListener('click', hideUpdateBanner);
+updateBannerLater.addEventListener('click', hideUpdateBanner);
+updateBannerOpen.addEventListener('click', () => {
+  window.api.app.openExternal(pendingUpdateUrl);
+  hideUpdateBanner();
+});
+
+openSettingsBtn.addEventListener('click', async () => {
+  settingsModal.classList.remove('hidden');
+  const status = await window.api.tablet.getStatus();
+  renderTabletStatus(status);
+});
+closeSettingsBtn.addEventListener('click', () => {
+  settingsModal.classList.add('hidden');
+});
+settingsModal.addEventListener('click', (e) => {
+  if (e.target === settingsModal) settingsModal.classList.add('hidden');
+});
+
+barPosButtons.forEach((btn) => {
+  btn.addEventListener('click', () => {
+    applyBarPosition(btn.dataset.barPosition);
+    window.api.state.save({ barPosition: appState.barPosition });
+  });
+});
+
+togglePaneToolbarsBtn.addEventListener('click', togglePaneToolbars);
+toggleMainBarBtn.addEventListener('click', toggleMainBar);
+restoreMainBarBtn.addEventListener('click', toggleMainBar);
+
+chkHidePaneToolbars.addEventListener('change', () => {
+  applyUiVisibility(chkHidePaneToolbars.checked, appState.hideMainBar);
+  window.api.state.save({ hidePaneToolbars: appState.hidePaneToolbars });
+});
+
+chkHideMainBar.addEventListener('change', () => {
+  applyUiVisibility(appState.hidePaneToolbars, chkHideMainBar.checked);
+  window.api.state.save({ hideMainBar: appState.hideMainBar });
+});
+
+chkMinimizeToTray.addEventListener('change', () => {
+  appState.minimizeToTrayOnClose = chkMinimizeToTray.checked;
+  window.api.state.save({ minimizeToTrayOnClose: appState.minimizeToTrayOnClose });
+});
+
+function saveAutoCharacters() {
+  appState.autoCharacters = autoCharControls.map(({ chk, input }) => ({
+    enabled: Boolean(chk.checked),
+    name: String(input.value || '').trim()
+  }));
+  window.api.state.save({ autoCharacters: appState.autoCharacters });
+}
+
+autoCharControls.forEach(({ chk, input }) => {
+  chk.addEventListener('change', saveAutoCharacters);
+  input.addEventListener('change', saveAutoCharacters);
+  input.addEventListener('blur', saveAutoCharacters);
+});
+
+resetDefaultUrlsBtn.addEventListener('click', () => {
+  appState.urls = [DEFAULT_URL, DEFAULT_URL, DEFAULT_URL, DEFAULT_URL];
+  window.api.state.save({ urls: appState.urls });
+  panes.forEach((p) => {
+    p.urlInput.value = DEFAULT_URL;
+    p.webview.loadURL(DEFAULT_URL);
+  });
+  settingsModal.classList.add('hidden');
+});
+
+passwordsSearch.addEventListener('input', renderPasswordsList);
+
+toggleNewPasswordBtn.addEventListener('click', () => {
+  if (passwordForm.classList.contains('hidden')) {
+    resetPasswordForm();
+    passwordForm.classList.remove('hidden');
+    formUrl.focus();
+  } else {
+    resetPasswordForm();
+  }
+});
+
+formCancelBtn.addEventListener('click', resetPasswordForm);
+
+formTogglePass.addEventListener('click', () => {
+  formPassword.type = formPassword.type === 'password' ? 'text' : 'password';
+});
+
+passwordForm.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const normalized = normalizeUrlInput(formUrl.value);
+  const origin = getOriginSafe(normalized) || formUrl.value.trim();
+  await window.api.passwords.save({
+    id: formEntryId.value || undefined,
+    origin,
+    url: normalized,
+    username: formUsername.value,
+    password: formPassword.value,
+    paneId: formPane.value ? Number(formPane.value) : null
+  });
+  resetPasswordForm();
+  await refreshPasswordsCache();
+});
+
+saveBannerTogglePass.addEventListener('click', () => {
+  saveBannerPassword.type = saveBannerPassword.type === 'password' ? 'text' : 'password';
+});
+
+saveBannerClose.addEventListener('click', hideSaveBanner);
+saveBannerIgnore.addEventListener('click', hideSaveBanner);
+
+saveBannerConfirm.addEventListener('click', async () => {
+  if (!pendingBannerData) return;
+  await window.api.passwords.save({
+    id: pendingBannerData.existingId || undefined,
+    origin: pendingBannerData.origin,
+    url: pendingBannerData.url,
+    title: pendingBannerData.title,
+    username: saveBannerUsername.value,
+    password: saveBannerPassword.value,
+    paneId: pendingBannerData.paneId
+  });
+  hideSaveBanner();
+  await refreshPasswordsCache();
+});
+
+async function init() {
+  const loadedState = await window.api.state.load();
+
+  appState = loadedState;
+  applyLayout(appState.layout);
+  applyBarPosition(appState.barPosition);
+  applyUiVisibility(appState.hidePaneToolbars, appState.hideMainBar);
+  chkMinimizeToTray.checked = Boolean(appState.minimizeToTrayOnClose);
+  autoCharControls.forEach(({ chk, input }, idx) => {
+    const cfg = appState.autoCharacters?.[idx] || { enabled: false, name: '' };
+    chk.checked = Boolean(cfg.enabled);
+    input.value = cfg.name || '';
+  });
+
+  window.api.ui.onTogglePaneToolbars(togglePaneToolbars);
+  window.api.ui.onToggleMainBar(toggleMainBar);
+  window.api.app.onUpdateAvailable(showUpdateBanner);
+
+  const [version, tabletStatus] = await Promise.all([
+    window.api.app.getVersion(),
+    window.api.tablet.getStatus()
+  ]);
+  appVersionLabel.textContent = `v${version}`;
+  renderTabletStatus(tabletStatus);
+
+  window.api.pane.onCharactersDetected(({ paneId, names }) => {
+    const ctrl = autoCharControls.find((c) => c.paneId === paneId);
+    if (!ctrl || !Array.isArray(names)) return;
+    ctrl.datalist.innerHTML = '';
+    names.forEach((charName) => {
+      const opt = document.createElement('option');
+      opt.value = charName;
+      ctrl.datalist.appendChild(opt);
+    });
+  });
+
+  const isSmoke = window.api.isSmokeTest();
+  const initialUrls = isSmoke
+    ? ['about:blank', 'about:blank', 'about:blank', 'about:blank']
+    : appState.urls;
+
+  for (let i = 0; i < 4; i += 1) {
+    panes.push(createPaneElement(i, initialUrls[i]));
+  }
+
+  window.api.pane.onCredentialsSubmitted(async (payload) => {
+    if (!payload || !payload.password) return;
+    const check = await window.api.passwords.check({
+      origin: payload.origin,
+      username: payload.username,
+      password: payload.password
+    });
+    if (check.status === 'new' || check.status === 'update') {
+      showSaveBanner(payload, check);
+    }
+  });
+
+  await refreshPasswordsCache();
+
+  if (isSmoke) {
+    const mountedWebviews = document.querySelectorAll('webview');
+    const partitions = Array.from(mountedWebviews).map((w) => w.getAttribute('partition'));
+    window.api.reportSmokeResult({
+      ok: mountedWebviews.length === 4 && partitions.every((p, idx) => p === `persist:pane-${idx + 1}`),
+      paneCount: mountedWebviews.length,
+      partitions
+    });
+  }
+}
+
+init().catch((err) => {
+  console.error('[renderer] Initialization failed:', err);
+  if (window.api && window.api.isSmokeTest()) {
+    window.api.reportSmokeResult({ ok: false, error: err.message });
+  }
+});
