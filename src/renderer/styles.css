@@ -80,31 +80,12 @@ body.bar-right .topbar-right {
   display: none;
 }
 
-.btn-label-stack {
-  display: none;
-}
-
 .btn-icon {
   width: 15px;
   height: 15px;
   flex-shrink: 0;
   display: inline-block;
   vertical-align: middle;
-}
-
-body.bar-left .btn-label-full,
-body.bar-right .btn-label-full {
-  display: none;
-}
-
-body.bar-left .btn-label-stack,
-body.bar-right .btn-label-stack {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  line-height: 1.05;
-  font-size: 11px;
-  font-weight: 700;
 }
 
 body.bar-left .topbar .action-btn,

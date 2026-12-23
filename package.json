@@ -1,11 +1,12 @@
 {
   "name": "ro-multi-browser",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Electron multi-browser with 4 active simultaneous panes and encrypted password manager",
   "main": "src/main.js",
   "scripts": {
     "start": "electron .",
     "smoke-test": "electron . --smoke-test",
+    "test:auto-char": "electron tests/test-auto-char.js",
     "build:exe": "electron-builder --win portable",
     "build:installer": "electron-builder --win nsis"
   },

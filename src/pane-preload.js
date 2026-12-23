@@ -11,6 +11,8 @@ const attachedDocs = new WeakSet();
 const observedRoots = new WeakSet();
 const observedIframes = new WeakSet();
 const autoSelectedScreens = new WeakSet();
+const pendingCharTimers = new WeakSet();
+const autoLoginButtons = new WeakSet();
 let lastDetectedCharKey = '';
 
 let dropdownHost = null;
@@ -121,18 +123,51 @@ function getAccessibleDocuments(rootDoc = document, docs = [], seen = new Set())
   return docs;
 }
 
+function querySelectorAllDeep(root, selector, seen = new Set()) {
+  const results = [];
+  if (!root || seen.has(root)) return results;
+  seen.add(root);
+
+  try {
+    if (root.querySelectorAll) {
+      results.push(...root.querySelectorAll(selector));
+    }
+    const all = root.querySelectorAll ? root.querySelectorAll('*') : [];
+    for (const el of all) {
+      if (el.shadowRoot) {
+        observeRoot(el.shadowRoot);
+        results.push(...querySelectorAllDeep(el.shadowRoot, selector, seen));
+      }
+    }
+  } catch {
+    // ignore selector errors on restricted roots
+  }
+  return results;
+}
+
 async function checkCharSelectAndAutoEnter() {
   if (!isValidOrigin()) return;
   const docs = getAccessibleDocuments();
   let screen = null;
   for (const doc of docs) {
     try {
-      const candidates = Array.from(doc.querySelectorAll('#CharSelectV4.pg-screen, #CharSelectV4'));
+      const candidates = querySelectorAllDeep(doc, '#CharSelectV4.pg-screen, #CharSelectV4');
       const found = candidates.find(
-        (el) => isVisible(el) && el.querySelector('.char_canvas.is-filled')
+        (el) =>
+          isVisible(el) &&
+          querySelectorAllDeep(el, '.char_canvas.is-filled').length > 0
       );
       if (found) {
         screen = found;
+        break;
+      }
+      const fallbackSlot = querySelectorAllDeep(doc, '.char_canvas.is-filled').find(isVisible);
+      if (fallbackSlot) {
+        const rootNode = fallbackSlot.getRootNode ? fallbackSlot.getRootNode() : null;
+        screen =
+          fallbackSlot.closest('#CharSelectV4') ||
+          (rootNode && rootNode.querySelectorAll ? rootNode : null) ||
+          doc.body;
         break;
       }
     } catch {
@@ -141,7 +176,7 @@ async function checkCharSelectAndAutoEnter() {
   }
   if (!screen) return;
 
-  const filledSlots = Array.from(screen.querySelectorAll('.char_canvas.is-filled'));
+  const filledSlots = querySelectorAllDeep(screen, '.char_canvas.is-filled');
   if (!filledSlots.length) return;
 
   const names = filledSlots
@@ -153,7 +188,7 @@ async function checkCharSelectAndAutoEnter() {
     ipcRenderer.send('pane:characters-detected', { names });
   }
 
-  if (autoSelectedScreens.has(screen)) return;
+  if (autoSelectedScreens.has(screen) || pendingCharTimers.has(screen)) return;
 
   let cfg = null;
   try {
@@ -175,8 +210,6 @@ async function checkCharSelectAndAutoEnter() {
   }
   if (!targetSlot) return;
 
-  autoSelectedScreens.add(screen);
-
   const targetEl = targetSlot.querySelector('canvas') || targetSlot;
   const win = getWin(targetEl);
   try {
@@ -185,20 +218,120 @@ async function checkCharSelectAndAutoEnter() {
     // ignore
   }
   ['mousedown', 'mouseup', 'click'].forEach((type) => {
-    targetEl.dispatchEvent(new win.MouseEvent(type, { bubbles: true, cancelable: true }));
+    targetEl.dispatchEvent(
+      new win.MouseEvent(type, {
+        bubbles: true,
+        composed: true,
+        cancelable: true,
+        view: win,
+        button: 0,
+        buttons: 1
+      })
+    );
   });
 
-  setTimeout(() => {
+  let attempts = 0;
+  const enterTimer = setInterval(() => {
+    attempts += 1;
     const enterBtn =
-      screen.querySelector('button.btn.ok.ri-btn.pg-primary') ||
-      screen.querySelector('button.btn.ok');
-    if (enterBtn && isVisible(enterBtn)) {
-      enterBtn.dispatchEvent(new win.MouseEvent('click', { bubbles: true, cancelable: true }));
-      if (typeof enterBtn.click === 'function') {
-        enterBtn.click();
-      }
+      querySelectorAllDeep(screen, 'button.btn.ok.ri-btn.pg-primary').find(isVisible) ||
+      querySelectorAllDeep(screen, 'button.btn.ok').find(isVisible);
+    if (enterBtn) {
+      clearInterval(enterTimer);
+      if (pendingCharTimers.has(screen) || autoSelectedScreens.has(screen)) return;
+      pendingCharTimers.add(screen);
+      setTimeout(() => {
+        if (!screen.isConnected || autoSelectedScreens.has(screen)) return;
+        const btnNow =
+          querySelectorAllDeep(screen, 'button.btn.ok.ri-btn.pg-primary').find(isVisible) ||
+          querySelectorAllDeep(screen, 'button.btn.ok').find(isVisible);
+        if (!btnNow) return;
+        autoSelectedScreens.add(screen);
+        if (typeof btnNow.click === 'function') {
+          btnNow.click();
+        } else {
+          btnNow.dispatchEvent(
+            new win.MouseEvent('click', {
+              bubbles: true,
+              composed: true,
+              cancelable: true,
+              view: win,
+              button: 0
+            })
+          );
+        }
+      }, 5000);
+      return;
     }
-  }, 300);
+    if (attempts >= 10) {
+      clearInterval(enterTimer);
+    }
+  }, 150);
+}
+
+async function tryAutoClickLogin() {
+  if (!isValidOrigin()) return;
+  const docs = getAccessibleDocuments();
+  let btnConnect = null;
+  let visiblePwd = null;
+  let visibleUser = null;
+
+  for (const doc of docs) {
+    const btns = querySelectorAllDeep(doc, '#btn_connect, button.btn.connect');
+    const foundBtn = btns.find((b) => isVisible(b) && !b.disabled);
+    if (!foundBtn) continue;
+
+    const pwd = findPasswordInputs(doc).find((el) => isVisible(el) && Boolean(el.value));
+    if (!pwd) continue;
+
+    const rootNode = pwd.getRootNode ? pwd.getRootNode() : null;
+    const container =
+      pwd.closest('form') ||
+      (rootNode && rootNode.querySelectorAll ? rootNode : null) ||
+      pwd.ownerDocument ||
+      doc;
+    const usr = findUsernameInput(container, pwd);
+    if (!usr || !usr.value || !String(usr.value).trim()) continue;
+
+    btnConnect = foundBtn;
+    visiblePwd = pwd;
+    visibleUser = usr;
+    break;
+  }
+
+  if (!btnConnect || !visiblePwd || !visibleUser || autoLoginButtons.has(btnConnect)) return;
+
+  let cfg = null;
+  try {
+    cfg = await ipcRenderer.invoke('pane:get-auto-character');
+  } catch {
+    return;
+  }
+  if (!cfg?.enabled) return;
+
+  autoLoginButtons.add(btnConnect);
+  setTimeout(() => {
+    if (!btnConnect.isConnected || btnConnect.disabled || !isVisible(btnConnect)) return;
+    const creds = {
+      username: String(visibleUser.value || '').trim(),
+      password: String(visiblePwd.value || '')
+    };
+    if (!creds.username || !creds.password) return;
+    if (typeof btnConnect.click === 'function') {
+      btnConnect.click();
+    } else {
+      const win = getWin(btnConnect);
+      btnConnect.dispatchEvent(
+        new win.MouseEvent('click', {
+          bubbles: true,
+          composed: true,
+          cancelable: true,
+          view: win,
+          button: 0
+        })
+      );
+    }
+  }, 800);
 }
 
 function queryAllInputs(root = document, seen = new Set()) {
@@ -649,6 +782,7 @@ async function fetchCredentialsAndMaybeAutofill() {
       autofillCredentials({ username: primary.username, password: primary.password });
       autoFilledForUrl = url;
     }
+    await tryAutoClickLogin();
   } else if (autoFilledForUrl !== url) {
     const usernameInput = findUsernameInput(document, null);
     if (
