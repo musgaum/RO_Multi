@@ -23,7 +23,23 @@ const tabletUrlsBox = document.getElementById('tablet-urls-box');
 const appVersionLabel = document.getElementById('app-version-label');
 const checkUpdatesBtn = document.getElementById('check-updates-btn');
 const applyUpdateSettingsBtn = document.getElementById('apply-update-settings-btn');
+const openReleaseNotesBtn = document.getElementById('open-release-notes-btn');
 const updateStatusText = document.getElementById('update-status-text');
+const releaseNotesModal = document.getElementById('release-notes-modal');
+const releaseNotesTitle = document.getElementById('release-notes-title');
+const releaseNotesBody = document.getElementById('release-notes-body');
+const closeReleaseNotesBtn = document.getElementById('close-release-notes-btn');
+const releaseNotesOkBtn = document.getElementById('release-notes-ok-btn');
+const shortcutConflictModal = document.getElementById('shortcut-conflict-modal');
+const shortcutConflictMessage = document.getElementById('shortcut-conflict-message');
+const closeShortcutConflictBtn = document.getElementById('close-shortcut-conflict-btn');
+const shortcutConflictCancelBtn = document.getElementById('shortcut-conflict-cancel-btn');
+const shortcutConflictConfirmBtn = document.getElementById('shortcut-conflict-confirm-btn');
+const donationModal = document.getElementById('donation-modal');
+const closeDonationBtn = document.getElementById('close-donation-btn');
+const donationOkBtn = document.getElementById('donation-ok-btn');
+const pixCopyBox = document.getElementById('pix-copy-box');
+const pixCopiedBubble = document.getElementById('pix-copied-bubble');
 const updateBanner = document.getElementById('update-banner');
 const updateBannerText = document.getElementById('update-banner-text');
 const updateBannerClose = document.getElementById('update-banner-close');
@@ -36,6 +52,11 @@ const autoCharControls = [1, 2, 3, 4].map((n) => ({
   chk: document.getElementById(`chk-auto-char-${n}`),
   input: document.getElementById(`input-auto-char-${n}`),
   datalist: document.getElementById(`datalist-auto-char-${n}`)
+}));
+const autoReconnectControls = [1, 2, 3, 4].map((n) => ({
+  paneId: n,
+  chk: document.getElementById(`chk-auto-reconnect-${n}`),
+  input: document.getElementById(`input-auto-reconnect-${n}`)
 }));
 
 // Save banner elements
@@ -65,6 +86,7 @@ const formCancelBtn = document.getElementById('form-cancel-btn');
 const passwordsList = document.getElementById('passwords-list');
 
 const DEFAULT_URL = 'https://play.roclassicidle.com.br/';
+const PIX_COPIA_E_COLA = '00020126400014BR.GOV.BCB.PIX0118pix@dofabio.com.br5204000053039865802BR5901N6001C62110507ROMulti63040445';
 const panes = [];
 let appState = {
   layout: 'grid-2x2',
@@ -72,26 +94,40 @@ let appState = {
   hidePaneToolbars: false,
   hideMainBar: false,
   minimizeToTrayOnClose: false,
+  tabletServerEnabled: false,
+  tabletServerPort: 3456,
+  mutedPanes: [false, false, false, false],
+  maximizedPaneId: null,
   urls: [DEFAULT_URL, DEFAULT_URL, DEFAULT_URL, DEFAULT_URL],
   autoCharacters: [
     { enabled: false, name: '' },
     { enabled: false, name: '' },
     { enabled: false, name: '' },
     { enabled: false, name: '' }
+  ],
+  autoReconnect: [
+    { enabled: false, intervalMinutes: 30 },
+    { enabled: false, intervalMinutes: 30 },
+    { enabled: false, intervalMinutes: 30 },
+    { enabled: false, intervalMinutes: 30 }
   ]
 };
 let pendingBannerData = null;
 let pendingUpdateUrl = 'https://github.com/musgaum/RO_Multi';
+let currentAppVersion = '';
 let cachedPasswords = [];
 let revealedIds = new Set();
 let recordingAction = null;
+let pendingShortcutConflict = null;
+let pixCopiedTimer = null;
+let pendingDonationAfterReleaseNotes = false;
 
 const SHORTCUT_ITEMS = [
   { action: 'togglePaneToolbars', label: 'Ocultar/mostrar barras das abas' },
   { action: 'toggleMainBar', label: 'Ocultar/mostrar barra principal' },
   { action: 'reloadAll', label: 'Recarregar todas as abas' },
   { action: 'layoutGrid', label: 'Layout Paisagem (2×2)' },
-  { action: 'layoutCols', label: 'Layout Retrato (4×1)' },
+  { action: 'layoutCols', label: 'Layout Retrato (1×4)' },
   { action: 'openPasswords', label: 'Abrir Gerenciador de Senhas' },
   { action: 'openSettings', label: 'Abrir Configurações' }
 ];
@@ -168,7 +204,7 @@ function updateBarTooltips() {
   const gridBtn = layoutButtons.find((b) => b.dataset.layout === 'grid-2x2');
   const colsBtn = layoutButtons.find((b) => b.dataset.layout === 'cols-4');
   if (gridBtn) gridBtn.title = fmt('Paisagem (2×2)', s.layoutGrid);
-  if (colsBtn) colsBtn.title = fmt('Retrato (4×1)', s.layoutCols);
+  if (colsBtn) colsBtn.title = fmt('Retrato (1×4)', s.layoutCols);
 }
 
 function renderShortcutsEditor() {
@@ -221,6 +257,16 @@ function renderShortcutsEditor() {
   });
 }
 
+function normalizeKeyLabel(rawKey, code) {
+  const c = String(code || '');
+  if (/^Digit([0-9])$/.test(c)) return RegExp.$1;
+  if (/^Numpad([0-9])$/.test(c)) return RegExp.$1;
+  if (/^Key([A-Z])$/.test(c)) return RegExp.$1;
+  if (c === 'Space' || rawKey === ' ') return 'Space';
+  const k = String(rawKey || '');
+  return k.length === 1 ? k.toUpperCase() : k;
+}
+
 function formatKeyboardEventCombo(e) {
   const upper = String(e.key || '').toUpperCase();
   if (['CONTROL', 'SHIFT', 'ALT', 'META', 'OS'].includes(upper)) return '';
@@ -228,8 +274,7 @@ function formatKeyboardEventCombo(e) {
   if (e.ctrlKey) parts.push('Ctrl');
   if (e.altKey) parts.push('Alt');
   if (e.shiftKey) parts.push('Shift');
-  const keyLabel = e.key === ' ' ? 'Space' : e.key.length === 1 ? upper : e.key;
-  parts.push(keyLabel);
+  parts.push(normalizeKeyLabel(e.key, e.code));
   return parts.join('+');
 }
 
@@ -335,10 +380,11 @@ function createPaneElement(index, initialUrl) {
   urlInput.value = initialUrl;
   urlInput.setAttribute('aria-label', `URL da aba ${paneId}`);
 
+  const initialMuted = Boolean(appState.mutedPanes?.[index]);
   const muteBtn = document.createElement('button');
   muteBtn.type = 'button';
   muteBtn.className = 'pane-btn';
-  muteBtn.textContent = '🔊';
+  muteBtn.textContent = initialMuted ? '🔇' : '🔊';
   muteBtn.title = 'Silenciar/ativar áudio desta aba';
 
   const maxBtn = document.createElement('button');
@@ -377,7 +423,7 @@ function createPaneElement(index, initialUrl) {
     muteBtn,
     maxBtn,
     currentUrl: initialUrl,
-    muted: false
+    muted: initialMuted
   };
 
   function updateNavButtons() {
@@ -429,6 +475,11 @@ function createPaneElement(index, initialUrl) {
     paneObj.muted = !paneObj.muted;
     webview.setAudioMuted(paneObj.muted);
     muteBtn.textContent = paneObj.muted ? '🔇' : '🔊';
+    if (!Array.isArray(appState.mutedPanes) || appState.mutedPanes.length !== 4) {
+      appState.mutedPanes = [false, false, false, false];
+    }
+    appState.mutedPanes[index] = paneObj.muted;
+    window.api.state.save({ mutedPanes: appState.mutedPanes });
   });
 
   maxBtn.addEventListener('click', () => {
@@ -440,7 +491,11 @@ function createPaneElement(index, initialUrl) {
     if (!isMax) {
       paneEl.classList.add('maximized');
       maxBtn.textContent = '🗗';
+      appState.maximizedPaneId = paneId;
+    } else {
+      appState.maximizedPaneId = null;
     }
+    window.api.state.save({ maximizedPaneId: appState.maximizedPaneId });
   });
 
   webview.addEventListener('did-navigate', (e) => {
@@ -450,6 +505,7 @@ function createPaneElement(index, initialUrl) {
     if (e.isMainFrame !== false) handleUrlChange(e.url);
   });
   webview.addEventListener('dom-ready', () => {
+    webview.setAudioMuted(paneObj.muted);
     updateNavButtons();
   });
 
@@ -658,6 +714,189 @@ function hideUpdateBanner() {
   updateBanner.classList.add('hidden');
 }
 
+function appendInlineMarkdown(parent, text) {
+  const tokenRegex = /(\*\*[^*]+\*\*|`[^`]+`)/g;
+  let lastIndex = 0;
+  let match;
+  while ((match = tokenRegex.exec(text)) !== null) {
+    if (match.index > lastIndex) {
+      parent.appendChild(document.createTextNode(text.slice(lastIndex, match.index)));
+    }
+    const token = match[0];
+    if (token.startsWith('**') && token.endsWith('**')) {
+      const strong = document.createElement('strong');
+      strong.textContent = token.slice(2, -2);
+      parent.appendChild(strong);
+    } else if (token.startsWith('`') && token.endsWith('`')) {
+      const code = document.createElement('code');
+      code.textContent = token.slice(1, -1);
+      parent.appendChild(code);
+    }
+    lastIndex = match.index + token.length;
+  }
+  if (lastIndex < text.length) {
+    parent.appendChild(document.createTextNode(text.slice(lastIndex)));
+  }
+}
+
+function renderReleaseNotesContent(container, markdown) {
+  container.innerHTML = '';
+  const trimmed = String(markdown || '').trim();
+  if (!trimmed) {
+    const emptyP = document.createElement('p');
+    emptyP.textContent = 'Nenhuma nota de versão detalhada encontrada para esta versão.';
+    container.appendChild(emptyP);
+    return;
+  }
+
+  const lines = trimmed.replace(/\r\n/g, '\n').split('\n');
+  let currentList = null;
+
+  const flushList = () => {
+    if (currentList) {
+      container.appendChild(currentList);
+      currentList = null;
+    }
+  };
+
+  for (const rawLine of lines) {
+    const line = rawLine.trim();
+    if (!line) {
+      flushList();
+      continue;
+    }
+
+    if (line.startsWith('### ')) {
+      flushList();
+      const h3 = document.createElement('h3');
+      appendInlineMarkdown(h3, line.slice(4).trim());
+      container.appendChild(h3);
+    } else if (line.startsWith('## ')) {
+      flushList();
+      const h3 = document.createElement('h3');
+      appendInlineMarkdown(h3, line.slice(3).trim());
+      container.appendChild(h3);
+    } else if (/^[-*]\s+/.test(line)) {
+      if (!currentList) {
+        currentList = document.createElement('ul');
+      }
+      const li = document.createElement('li');
+      appendInlineMarkdown(li, line.replace(/^[-*]\s+/, ''));
+      currentList.appendChild(li);
+    } else {
+      flushList();
+      const p = document.createElement('p');
+      appendInlineMarkdown(p, line);
+      container.appendChild(p);
+    }
+  }
+  flushList();
+}
+
+async function openReleaseNotesModal(version) {
+  const targetVer = String(version || currentAppVersion || '').replace(/^v/i, '');
+  releaseNotesTitle.textContent = targetVer
+    ? `✨ Novidades da versão v${targetVer}`
+    : '✨ Novidades da versão';
+  releaseNotesBody.innerHTML = '';
+  const loadingP = document.createElement('p');
+  loadingP.textContent = 'Carregando notas da versão...';
+  releaseNotesBody.appendChild(loadingP);
+  releaseNotesModal.classList.remove('hidden');
+
+  try {
+    const res = await window.api.app.getReleaseNotes(targetVer);
+    renderReleaseNotesContent(releaseNotesBody, res?.notes || '');
+  } catch (err) {
+    renderReleaseNotesContent(releaseNotesBody, '');
+    console.error('[renderer] Failed to load release notes:', err);
+  }
+}
+
+function closeReleaseNotesModal() {
+  releaseNotesModal.classList.add('hidden');
+  if (currentAppVersion && appState.lastSeenVersion !== currentAppVersion) {
+    appState.lastSeenVersion = currentAppVersion;
+    window.api.state.save({ lastSeenVersion: currentAppVersion });
+  }
+  if (pendingDonationAfterReleaseNotes) {
+    pendingDonationAfterReleaseNotes = false;
+    openDonationModal();
+  }
+}
+
+function openDonationModal() {
+  donationModal.classList.remove('hidden');
+}
+
+function closeDonationModal() {
+  donationModal.classList.add('hidden');
+}
+
+async function copyPixCode() {
+  try {
+    await navigator.clipboard.writeText(PIX_COPIA_E_COLA);
+  } catch (err) {
+    console.error('[renderer] Failed to copy PIX code:', err);
+  }
+  if (pixCopiedTimer) {
+    clearTimeout(pixCopiedTimer);
+  }
+  pixCopiedBubble.classList.remove('hidden');
+  pixCopiedTimer = setTimeout(() => {
+    pixCopiedBubble.classList.add('hidden');
+    pixCopiedTimer = null;
+  }, 3000);
+}
+
+function closeShortcutConflictModal() {
+  pendingShortcutConflict = null;
+  shortcutConflictModal.classList.add('hidden');
+}
+
+function openShortcutReservedModal() {
+  pendingShortcutConflict = null;
+  shortcutConflictMessage.innerHTML = '';
+  shortcutConflictMessage.appendChild(document.createTextNode('A tecla '));
+  const codeEl = document.createElement('code');
+  codeEl.textContent = 'F11';
+  shortcutConflictMessage.appendChild(codeEl);
+  shortcutConflictMessage.appendChild(
+    document.createTextNode(' é reservada para Tela cheia e não pode ser atribuída a outra ação.')
+  );
+  shortcutConflictConfirmBtn.classList.add('hidden');
+  shortcutConflictModal.classList.remove('hidden');
+}
+
+function openShortcutConflictModal({ targetAction, combo, conflicts }) {
+  pendingShortcutConflict = { targetAction, combo, conflicts };
+  shortcutConflictMessage.innerHTML = '';
+  shortcutConflictMessage.appendChild(document.createTextNode('A tecla '));
+  const codeEl = document.createElement('code');
+  codeEl.textContent = combo;
+  shortcutConflictMessage.appendChild(codeEl);
+  shortcutConflictMessage.appendChild(document.createTextNode(' já está em uso em '));
+  const strongEl = document.createElement('strong');
+  strongEl.textContent = conflicts.map((c) => `"${c.label}"`).join(', ');
+  shortcutConflictMessage.appendChild(strongEl);
+  shortcutConflictMessage.appendChild(
+    document.createTextNode('. Deseja definir mesmo assim? O atalho anterior será desativado.')
+  );
+  shortcutConflictConfirmBtn.classList.remove('hidden');
+  shortcutConflictModal.classList.remove('hidden');
+}
+
+async function applyShortcutAssignment(targetAction, combo, actionsToClear = []) {
+  const nextShortcuts = { ...appState.shortcuts, [targetAction]: combo };
+  actionsToClear.forEach((act) => {
+    nextShortcuts[act] = '';
+  });
+  appState.shortcuts = nextShortcuts;
+  await window.api.state.save({ shortcuts: appState.shortcuts });
+  updateBarTooltips();
+  renderShortcutsEditor();
+}
+
 chkTabletServer.addEventListener('change', async () => {
   const status = await window.api.tablet.setEnabled(chkTabletServer.checked);
   renderTabletStatus(status);
@@ -707,6 +946,15 @@ updateBannerApply.addEventListener('click', () => {
   runLiveUpdate(updateBannerApply, updateStatusText);
 });
 
+openReleaseNotesBtn.addEventListener('click', () => {
+  openReleaseNotesModal(currentAppVersion);
+});
+closeReleaseNotesBtn.addEventListener('click', closeReleaseNotesModal);
+releaseNotesOkBtn.addEventListener('click', closeReleaseNotesModal);
+releaseNotesModal.addEventListener('click', (e) => {
+  if (e.target === releaseNotesModal) closeReleaseNotesModal();
+});
+
 openSettingsBtn.addEventListener('click', async () => {
   settingsModal.classList.remove('hidden');
   renderShortcutsEditor();
@@ -733,10 +981,57 @@ resetShortcutsBtn.addEventListener('click', async () => {
   renderShortcutsEditor();
 });
 
+closeShortcutConflictBtn.addEventListener('click', closeShortcutConflictModal);
+shortcutConflictCancelBtn.addEventListener('click', closeShortcutConflictModal);
+shortcutConflictModal.addEventListener('click', (e) => {
+  if (e.target === shortcutConflictModal) closeShortcutConflictModal();
+});
+shortcutConflictConfirmBtn.addEventListener('click', async () => {
+  const pending = pendingShortcutConflict;
+  closeShortcutConflictModal();
+  if (!pending) return;
+  await applyShortcutAssignment(
+    pending.targetAction,
+    pending.combo,
+    pending.conflicts.map((c) => c.action)
+  );
+});
+
+closeDonationBtn.addEventListener('click', closeDonationModal);
+donationOkBtn.addEventListener('click', closeDonationModal);
+donationModal.addEventListener('click', (e) => {
+  if (e.target === donationModal) closeDonationModal();
+});
+pixCopyBox.addEventListener('click', copyPixCode);
+pixCopyBox.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter' || e.key === ' ') {
+    e.preventDefault();
+    copyPixCode();
+  }
+});
+
 window.addEventListener(
   'keydown',
   async (e) => {
-    if (!recordingAction) return;
+    if (!recordingAction) {
+      if (e.key === 'Escape') {
+        if (!shortcutConflictModal.classList.contains('hidden')) {
+          e.preventDefault();
+          closeShortcutConflictModal();
+          return;
+        }
+        if (!donationModal.classList.contains('hidden')) {
+          e.preventDefault();
+          closeDonationModal();
+          return;
+        }
+        if (!releaseNotesModal.classList.contains('hidden')) {
+          e.preventDefault();
+          closeReleaseNotesModal();
+        }
+      }
+      return;
+    }
     e.preventDefault();
     e.stopPropagation();
     if (e.key === 'Escape') {
@@ -746,11 +1041,30 @@ window.addEventListener(
     }
     const combo = formatKeyboardEventCombo(e);
     if (!combo) return;
-    appState.shortcuts = { ...appState.shortcuts, [recordingAction]: combo };
+    const targetAction = recordingAction;
     recordingAction = null;
-    await window.api.state.save({ shortcuts: appState.shortcuts });
-    updateBarTooltips();
-    renderShortcutsEditor();
+
+    if (combo.toLowerCase() === 'f11') {
+      renderShortcutsEditor();
+      openShortcutReservedModal();
+      return;
+    }
+
+    const conflicts = SHORTCUT_ITEMS.filter(
+      (item) =>
+        item.action !== targetAction &&
+        String(appState.shortcuts?.[item.action] || '')
+          .trim()
+          .toLowerCase() === combo.toLowerCase()
+    );
+
+    if (conflicts.length > 0) {
+      renderShortcutsEditor();
+      openShortcutConflictModal({ targetAction, combo, conflicts });
+      return;
+    }
+
+    await applyShortcutAssignment(targetAction, combo);
   },
   true
 );
@@ -797,6 +1111,27 @@ autoCharControls.forEach(({ chk, input }) => {
   chk.addEventListener('change', saveAutoCharacters);
   input.addEventListener('change', saveAutoCharacters);
   input.addEventListener('blur', saveAutoCharacters);
+});
+
+function saveAutoReconnect() {
+  appState.autoReconnect = autoReconnectControls.map(({ chk, input }) => {
+    const parsed = Math.round(Number(input.value));
+    const intervalMinutes = Number.isFinite(parsed) && parsed >= 1
+      ? Math.min(1440, parsed)
+      : 30;
+    input.value = String(intervalMinutes);
+    return {
+      enabled: Boolean(chk.checked),
+      intervalMinutes
+    };
+  });
+  window.api.state.save({ autoReconnect: appState.autoReconnect });
+}
+
+autoReconnectControls.forEach(({ chk, input }) => {
+  chk.addEventListener('change', saveAutoReconnect);
+  input.addEventListener('change', saveAutoReconnect);
+  input.addEventListener('blur', saveAutoReconnect);
 });
 
 resetDefaultUrlsBtn.addEventListener('click', () => {
@@ -878,6 +1213,11 @@ async function init() {
     chk.checked = Boolean(cfg.enabled);
     input.value = cfg.name || '';
   });
+  autoReconnectControls.forEach(({ chk, input }, idx) => {
+    const cfg = appState.autoReconnect?.[idx] || { enabled: false, intervalMinutes: 30 };
+    chk.checked = Boolean(cfg.enabled);
+    input.value = String(cfg.intervalMinutes || 30);
+  });
 
   window.api.ui.onTogglePaneToolbars(togglePaneToolbars);
   window.api.ui.onToggleMainBar(toggleMainBar);
@@ -893,6 +1233,7 @@ async function init() {
     window.api.app.getVersion(),
     window.api.tablet.getStatus()
   ]);
+  currentAppVersion = version;
   appVersionLabel.textContent = `v${version}`;
   renderTabletStatus(tabletStatus);
 
@@ -916,6 +1257,14 @@ async function init() {
     panes.push(createPaneElement(i, initialUrls[i]));
   }
 
+  if (appState.maximizedPaneId >= 1 && appState.maximizedPaneId <= 4) {
+    const maxPane = panes.find((p) => p.paneId === appState.maximizedPaneId);
+    if (maxPane) {
+      maxPane.el.classList.add('maximized');
+      maxPane.maxBtn.textContent = '🗗';
+    }
+  }
+
   window.api.pane.onCredentialsSubmitted(async (payload) => {
     if (!payload || !payload.password) return;
     const check = await window.api.passwords.check({
@@ -929,6 +1278,15 @@ async function init() {
   });
 
   await refreshPasswordsCache();
+
+  if (!isSmoke) {
+    if (currentAppVersion && appState.lastSeenVersion !== currentAppVersion) {
+      pendingDonationAfterReleaseNotes = true;
+      openReleaseNotesModal(currentAppVersion);
+    } else {
+      openDonationModal();
+    }
+  }
 
   if (isSmoke) {
     const mountedWebviews = document.querySelectorAll('webview');

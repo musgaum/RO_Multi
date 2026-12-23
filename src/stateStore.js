@@ -22,12 +22,22 @@ const DEFAULT_STATE = {
   minimizeToTrayOnClose: false,
   tabletServerEnabled: false,
   tabletServerPort: 3456,
+  mutedPanes: [false, false, false, false],
+  maximizedPaneId: null,
+  windowBounds: null,
+  lastSeenVersion: '',
   urls: [DEFAULT_URL, DEFAULT_URL, DEFAULT_URL, DEFAULT_URL],
   autoCharacters: [
     { enabled: false, name: '' },
     { enabled: false, name: '' },
     { enabled: false, name: '' },
     { enabled: false, name: '' }
+  ],
+  autoReconnect: [
+    { enabled: false, intervalMinutes: 30 },
+    { enabled: false, intervalMinutes: 30 },
+    { enabled: false, intervalMinutes: 30 },
+    { enabled: false, intervalMinutes: 30 }
   ],
   shortcuts: { ...DEFAULT_SHORTCUTS }
 };
@@ -58,6 +68,28 @@ function normalizeState(raw) {
   const minimizeToTrayOnClose = Boolean(raw?.minimizeToTrayOnClose);
   const tabletServerEnabled = Boolean(raw?.tabletServerEnabled);
   const tabletServerPort = Number(raw?.tabletServerPort) > 0 ? Number(raw.tabletServerPort) : 3456;
+  const mutedPanes = Array.isArray(raw?.mutedPanes) && raw.mutedPanes.length === 4
+    ? raw.mutedPanes.map((m) => Boolean(m))
+    : [...DEFAULT_STATE.mutedPanes];
+  const rawMax = Number(raw?.maximizedPaneId);
+  const maximizedPaneId = Number.isInteger(rawMax) && rawMax >= 1 && rawMax <= 4 ? rawMax : null;
+  const rb = raw?.windowBounds;
+  const windowBounds =
+    rb &&
+    typeof rb === 'object' &&
+    Number.isFinite(rb.width) &&
+    Number.isFinite(rb.height) &&
+    rb.width >= 600 &&
+    rb.height >= 400
+      ? {
+          width: Math.round(rb.width),
+          height: Math.round(rb.height),
+          x: Number.isFinite(rb.x) ? Math.round(rb.x) : undefined,
+          y: Number.isFinite(rb.y) ? Math.round(rb.y) : undefined,
+          isMaximized: Boolean(rb.isMaximized),
+          isFullScreen: Boolean(rb.isFullScreen)
+        }
+      : null;
   const urls = Array.isArray(raw?.urls) && raw.urls.length === 4
     ? raw.urls.map((u, idx) => sanitizeUrl(u, DEFAULT_STATE.urls[idx]))
     : [...DEFAULT_STATE.urls];
@@ -67,11 +99,24 @@ function normalizeState(raw) {
         name: String(c?.name || '').trim()
       }))
     : DEFAULT_STATE.autoCharacters.map((c) => ({ ...c }));
+  const autoReconnect = Array.isArray(raw?.autoReconnect) && raw.autoReconnect.length === 4
+    ? raw.autoReconnect.map((r) => {
+        const parsed = Math.round(Number(r?.intervalMinutes));
+        const intervalMinutes = Number.isFinite(parsed) && parsed >= 1
+          ? Math.min(1440, parsed)
+          : 30;
+        return {
+          enabled: Boolean(r?.enabled),
+          intervalMinutes
+        };
+      })
+    : DEFAULT_STATE.autoReconnect.map((r) => ({ ...r }));
   const rawShortcuts = raw?.shortcuts && typeof raw.shortcuts === 'object' ? raw.shortcuts : {};
   const shortcuts = {};
   for (const [action, def] of Object.entries(DEFAULT_SHORTCUTS)) {
     shortcuts[action] = typeof rawShortcuts[action] === 'string' ? rawShortcuts[action].trim() : def;
   }
+  const lastSeenVersion = typeof raw?.lastSeenVersion === 'string' ? raw.lastSeenVersion.trim() : '';
   return {
     layout,
     barPosition,
@@ -80,8 +125,13 @@ function normalizeState(raw) {
     minimizeToTrayOnClose,
     tabletServerEnabled,
     tabletServerPort,
+    mutedPanes,
+    maximizedPaneId,
+    windowBounds,
+    lastSeenVersion,
     urls,
     autoCharacters,
+    autoReconnect,
     shortcuts
   };
 }
@@ -90,13 +140,13 @@ function loadState() {
   const filePath = getStatePath();
   try {
     if (!fs.existsSync(filePath)) {
-      return { ...DEFAULT_STATE, urls: [...DEFAULT_STATE.urls] };
+      return normalizeState(DEFAULT_STATE);
     }
     const content = fs.readFileSync(filePath, 'utf8');
     return normalizeState(JSON.parse(content));
   } catch (err) {
     console.error('[stateStore] Failed to load state:', err);
-    return { ...DEFAULT_STATE, urls: [...DEFAULT_STATE.urls] };
+    return normalizeState(DEFAULT_STATE);
   }
 }
 

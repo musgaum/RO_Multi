@@ -64,6 +64,7 @@ contextBridge.exposeInMainWorld('api', {
   },
   app: {
     getVersion: () => ipcRenderer.invoke('app:get-version'),
+    getReleaseNotes: (version) => ipcRenderer.invoke('app:get-release-notes', version),
     getDefaultShortcuts: () => ipcRenderer.invoke('app:get-default-shortcuts'),
     toggleFullscreen: () => ipcRenderer.invoke('app:toggle-fullscreen'),
     checkUpdates: () => ipcRenderer.invoke('app:check-updates'),

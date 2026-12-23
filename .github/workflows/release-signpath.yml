@@ -39,12 +39,50 @@ jobs:
     outputs:
       artifact_id: ${{ steps.upload-artifact.outputs.artifact-id }}
 
-  sign-and-release:
-    needs: build
-    if: ${{ secrets.SIGNPATH_API_TOKEN != '' }}
+  release-notes:
+    if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
     steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Extract release notes
+        run: node src/releaseNotes.js "${{ github.ref_name }}" --out release-notes.md
+
+      - name: Publish GitHub Release notes
+        uses: softprops/action-gh-release@v2
+        with:
+          body_path: release-notes.md
+          generate_release_notes: true
+
+  sign-and-release:
+    needs: [build, release-notes]
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check SignPath configuration
+        id: check-signpath
+        env:
+          HAS_SIGNPATH: ${{ secrets.SIGNPATH_API_TOKEN != '' }}
+        run: echo "enabled=$HAS_SIGNPATH" >> "$GITHUB_OUTPUT"
+
+      - name: Checkout repository
+        if: steps.check-signpath.outputs.enabled == 'true'
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        if: steps.check-signpath.outputs.enabled == 'true'
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
       - name: Submit signing request to SignPath
+        if: steps.check-signpath.outputs.enabled == 'true'
         uses: signpath/github-action-submit-signing-request@v1
         with:
           api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
@@ -56,8 +94,14 @@ jobs:
           wait-for-completion: true
           output-artifact-directory: signed
 
+      - name: Extract release notes
+        if: steps.check-signpath.outputs.enabled == 'true'
+        run: node src/releaseNotes.js "${{ github.ref_name }}" --out release-notes.md
+
       - name: Publish signed installer to GitHub Release
-        if: startsWith(github.ref, 'refs/tags/v')
+        if: steps.check-signpath.outputs.enabled == 'true'
         uses: softprops/action-gh-release@v2
         with:
           files: signed/RO-Multi-Setup.exe
+          body_path: release-notes.md
+          generate_release_notes: true

@@ -10,11 +10,13 @@ const {
   Tray,
   Menu,
   nativeImage,
-  shell
+  shell,
+  screen
 } = require('electron');
 const stateStore = require('./stateStore');
 const passwordStore = require('./passwordStore');
 const updateChecker = require('./updateChecker');
+const releaseNotes = require('./releaseNotes');
 const { createTabletServer } = require('./tabletServer');
 
 // Keep userData path permanently fixed across all future app versions
@@ -206,6 +208,61 @@ function getAppVersion() {
   return global.__RO_MULTI_VERSION__ || app.getVersion();
 }
 
+const autoReconnectTimers = new Map();
+
+function reloadPaneContents(paneId) {
+  const contents = paneWebContents.get(Number(paneId));
+  if (!contents || contents.isDestroyed()) return false;
+  try {
+    const current = contents.getURL() || '';
+    if (!current || current === 'about:blank' || /quadro\.html/i.test(current)) {
+      contents.loadURL('https://play.roclassicidle.com.br/');
+    } else {
+      contents.reloadIgnoringCache();
+    }
+    return true;
+  } catch (err) {
+    console.error(`[main] Failed to reload pane ${paneId}:`, err);
+    return false;
+  }
+}
+
+function syncAutoReconnectTimers(configs) {
+  if (IS_SMOKE_TEST) return;
+  for (let paneId = 1; paneId <= 4; paneId += 1) {
+    const cfg = configs?.[paneId - 1] || { enabled: false, intervalMinutes: 30 };
+    const enabled = Boolean(cfg.enabled);
+    const intervalMinutes = Math.max(
+      1,
+      Math.min(1440, Math.round(Number(cfg.intervalMinutes) || 30))
+    );
+    const prev = autoReconnectTimers.get(paneId);
+    if (prev && prev.enabled === enabled && prev.intervalMinutes === intervalMinutes) {
+      continue;
+    }
+    if (prev?.timer) {
+      clearInterval(prev.timer);
+    }
+    if (enabled) {
+      const timer = setInterval(() => {
+        reloadPaneContents(paneId);
+      }, intervalMinutes * 60 * 1000);
+      autoReconnectTimers.set(paneId, { timer, enabled: true, intervalMinutes });
+    } else {
+      autoReconnectTimers.set(paneId, { timer: null, enabled: false, intervalMinutes });
+    }
+  }
+}
+
+function clearAllAutoReconnectTimers() {
+  for (const entry of autoReconnectTimers.values()) {
+    if (entry?.timer) {
+      clearInterval(entry.timer);
+    }
+  }
+  autoReconnectTimers.clear();
+}
+
 function registerIpcHandlers() {
   ipcMain.on('app:is-smoke-test', (event) => {
     event.returnValue = IS_SMOKE_TEST;
@@ -219,6 +276,7 @@ function registerIpcHandlers() {
   ipcMain.handle('state:save', (_, partial) => {
     const next = stateStore.saveState(partial);
     cachedShortcuts = { ...next.shortcuts };
+    syncAutoReconnectTimers(next.autoReconnect);
     return next;
   });
 
@@ -281,23 +339,6 @@ function registerIpcHandlers() {
     return true;
   });
 
-  function reloadPaneContents(paneId) {
-    const contents = paneWebContents.get(Number(paneId));
-    if (!contents || contents.isDestroyed()) return false;
-    try {
-      const current = contents.getURL() || '';
-      if (!current || current === 'about:blank' || /quadro\.html/i.test(current)) {
-        contents.loadURL('https://play.roclassicidle.com.br/');
-      } else {
-        contents.reloadIgnoringCache();
-      }
-      return true;
-    } catch (err) {
-      console.error(`[main] Failed to reload pane ${paneId}:`, err);
-      return false;
-    }
-  }
-
   ipcMain.handle('pane:reload', (_, paneId) => reloadPaneContents(paneId));
 
   ipcMain.handle('pane:reload-all', () => {
@@ -309,6 +350,18 @@ function registerIpcHandlers() {
   });
 
   ipcMain.handle('app:get-version', () => getAppVersion());
+  ipcMain.handle('app:get-release-notes', async (_, requestedVersion) => {
+    const targetVersion = String(requestedVersion || getAppVersion()).trim().replace(/^v/i, '');
+    const local = releaseNotes.readLocalReleaseNotes(
+      targetVersion,
+      path.join(__dirname, '..', 'CHANGELOG.md')
+    );
+    let notes = local.notes;
+    if (!notes && !IS_SMOKE_TEST) {
+      notes = await updateChecker.fetchReleaseNotesForVersion(targetVersion);
+    }
+    return { version: targetVersion, notes };
+  });
   ipcMain.handle('app:get-default-shortcuts', () => stateStore.DEFAULT_SHORTCUTS);
   ipcMain.handle('app:toggle-fullscreen', () => {
     if (!mainWindow || mainWindow.isDestroyed()) return false;
@@ -357,6 +410,16 @@ function registerIpcHandlers() {
 
 const MODIFIER_KEYS = new Set(['CONTROL', 'SHIFT', 'ALT', 'META', 'OS']);
 
+function normalizeKeyLabel(rawKey, code) {
+  const c = String(code || '');
+  if (/^Digit([0-9])$/.test(c)) return RegExp.$1;
+  if (/^Numpad([0-9])$/.test(c)) return RegExp.$1;
+  if (/^Key([A-Z])$/.test(c)) return RegExp.$1;
+  if (c === 'Space' || rawKey === ' ') return 'Space';
+  const k = String(rawKey || '');
+  return k.length === 1 ? k.toUpperCase() : k;
+}
+
 function formatInputAccelerator(input) {
   const rawKey = String(input.key || '');
   const upperKey = rawKey.toUpperCase();
@@ -365,8 +428,7 @@ function formatInputAccelerator(input) {
   if (input.control) parts.push('Ctrl');
   if (input.alt) parts.push('Alt');
   if (input.shift) parts.push('Shift');
-  const keyLabel = rawKey === ' ' ? 'Space' : rawKey.length === 1 ? upperKey : rawKey;
-  parts.push(keyLabel);
+  parts.push(normalizeKeyLabel(rawKey, input.code));
   return parts.join('+');
 }
 
@@ -395,12 +457,26 @@ function attachShortcutListener(contents) {
   });
 }
 
+function isBoundsVisible(bounds) {
+  if (!bounds || !Number.isFinite(bounds.x) || !Number.isFinite(bounds.y)) return false;
+  return screen.getAllDisplays().some((d) => {
+    const wa = d.workArea;
+    return (
+      bounds.x < wa.x + wa.width - 80 &&
+      bounds.x + bounds.width > wa.x + 80 &&
+      bounds.y < wa.y + wa.height - 60 &&
+      bounds.y + bounds.height > wa.y + 40
+    );
+  });
+}
+
 function createMainWindow() {
-  mainWindow = new BrowserWindow({
+  const savedBounds = !IS_SMOKE_TEST ? stateStore.loadState().windowBounds : null;
+  const winOpts = {
     title: 'RO-Multi (By Musgaum)',
     icon: path.join(__dirname, '..', 'assets', 'icon.png'),
-    width: 1440,
-    height: 900,
+    width: savedBounds?.width || 1440,
+    height: savedBounds?.height || 900,
     minWidth: 960,
     minHeight: 640,
     show: !IS_SMOKE_TEST,
@@ -413,7 +489,45 @@ function createMainWindow() {
       webviewTag: true,
       backgroundThrottling: false
     }
-  });
+  };
+  if (savedBounds && isBoundsVisible(savedBounds)) {
+    winOpts.x = savedBounds.x;
+    winOpts.y = savedBounds.y;
+  }
+
+  mainWindow = new BrowserWindow(winOpts);
+
+  if (!IS_SMOKE_TEST && savedBounds) {
+    if (savedBounds.isMaximized) mainWindow.maximize();
+    if (savedBounds.isFullScreen) mainWindow.setFullScreen(true);
+  }
+
+  let boundsSaveTimer = null;
+  function scheduleSaveBounds() {
+    if (IS_SMOKE_TEST || !mainWindow || mainWindow.isDestroyed()) return;
+    if (boundsSaveTimer) clearTimeout(boundsSaveTimer);
+    boundsSaveTimer = setTimeout(() => {
+      if (!mainWindow || mainWindow.isDestroyed()) return;
+      const isMax = mainWindow.isMaximized();
+      const isFs = mainWindow.isFullScreen();
+      const normal = isMax || isFs ? mainWindow.getNormalBounds() : mainWindow.getBounds();
+      stateStore.saveState({
+        windowBounds: {
+          width: normal.width,
+          height: normal.height,
+          x: normal.x,
+          y: normal.y,
+          isMaximized: isMax,
+          isFullScreen: isFs
+        }
+      });
+    }, 400);
+  }
+
+  mainWindow.on('resize', scheduleSaveBounds);
+  mainWindow.on('move', scheduleSaveBounds);
+  mainWindow.on('maximize', scheduleSaveBounds);
+  mainWindow.on('unmaximize', scheduleSaveBounds);
 
   mainWindow.webContents.on('will-attach-webview', (_, webPreferences) => {
     webPreferences.nodeIntegrationInSubFrames = true;
@@ -431,12 +545,14 @@ function createMainWindow() {
   });
 
   mainWindow.on('enter-full-screen', () => {
+    scheduleSaveBounds();
     if (mainWindow && !mainWindow.isDestroyed()) {
       mainWindow.webContents.send('ui:fullscreen-changed', true);
     }
   });
 
   mainWindow.on('leave-full-screen', () => {
+    scheduleSaveBounds();
     if (mainWindow && !mainWindow.isDestroyed()) {
       mainWindow.webContents.send('ui:fullscreen-changed', false);
     }
@@ -495,6 +611,13 @@ app.whenReady().then(() => {
       if (typeof paneId === 'number') {
         paneWebContents.set(paneId, contents);
         webContentsToPane.set(contents.id, paneId);
+        const applySavedMute = () => {
+          if (contents.isDestroyed()) return;
+          const muted = Boolean(stateStore.loadState().mutedPanes?.[paneId - 1]);
+          contents.setAudioMuted(muted);
+        };
+        applySavedMute();
+        contents.on('did-start-loading', applySavedMute);
         contents.once('destroyed', () => {
           if (paneWebContents.get(paneId) === contents) {
             paneWebContents.delete(paneId);
@@ -546,6 +669,7 @@ app.whenReady().then(() => {
 
   if (!IS_SMOKE_TEST) {
     const initialState = stateStore.loadState();
+    syncAutoReconnectTimers(initialState.autoReconnect);
     if (initialState.tabletServerEnabled) {
       tabletServer.start(initialState.tabletServerPort).catch((err) => {
         console.error('[tabletServer] Failed to start:', err);
@@ -589,6 +713,7 @@ app.whenReady().then(() => {
 
 app.on('before-quit', () => {
   isQuitting = true;
+  clearAllAutoReconnectTimers();
   if (stopUpdateChecker) {
     stopUpdateChecker();
     stopUpdateChecker = null;

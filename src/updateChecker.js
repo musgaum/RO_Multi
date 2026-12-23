@@ -78,7 +78,8 @@ async function checkForUpdates(currentVersion) {
         hasUpdate: compareVersions(latest, current) > 0,
         currentVersion: current,
         latestVersion: latest,
-        url: releaseRes.data.html_url || `${REPO_HTML_URL}/releases`
+        url: releaseRes.data.html_url || `${REPO_HTML_URL}/releases`,
+        notes: String(releaseRes.data.body || '').trim()
       };
     }
 
@@ -182,6 +183,7 @@ async function downloadAndApplyLiveUpdate(userDataDir) {
     (item) =>
       item.type === 'blob' &&
       (item.path === 'package.json' ||
+        item.path === 'CHANGELOG.md' ||
         item.path.startsWith('src/') ||
         item.path.startsWith('assets/'))
   );
@@ -244,9 +246,25 @@ async function downloadAndApplyLiveUpdate(userDataDir) {
   }
 }
 
+async function fetchReleaseNotesForVersion(version) {
+  const cleanVersion = String(version || '').trim().replace(/^v/i, '');
+  if (!cleanVersion) return '';
+  try {
+    const tagUrl = `https://api.github.com/repos/${GITHUB_OWNER}/${GITHUB_REPO}/releases/tags/v${encodeURIComponent(cleanVersion)}`;
+    const res = await fetchJson(tagUrl, 10000);
+    if (res.status === 200 && res.data?.body) {
+      return String(res.data.body).trim();
+    }
+    return '';
+  } catch {
+    return '';
+  }
+}
+
 module.exports = {
   compareVersions,
   checkForUpdates,
   startPeriodicUpdateCheck,
-  downloadAndApplyLiveUpdate
+  downloadAndApplyLiveUpdate,
+  fetchReleaseNotesForVersion
 };

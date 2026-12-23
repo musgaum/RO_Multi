@@ -1,0 +1,39 @@
+# Changelog
+
+Todas as mudanças notáveis do **RO Multi** serão documentadas neste arquivo.
+
+## [1.0.3] - 2026-12-23
+
+### Novidades
+- **Layout Retrato 1×4**: o botão de modo retrato agora organiza as 4 abas em 1 coluna e 4 linhas para melhor visualização vertical.
+- **Preservação de estado ao atualizar**: silenciamento das abas (`mute`), aba maximizada, posição/tamanho da janela e demais preferências são mantidos após atualizações.
+- **Notas da versão no app e no GitHub**: ao atualizar, uma janela exibe automaticamente as novidades e correções da versão (também acessível em **Configurações → Ver notas da versão**), além da geração automática das notas nas releases do GitHub.
+- **Confirmação de atalho em uso**: ao definir uma tecla que já está atribuída a outra ação, o app pergunta se deseja definir mesmo assim e desativa o atalho conflitante se confirmado (com proteção da tecla `F11`).
+- **Reconexão automática por aba**: nova opção nas Configurações para ativar o recarregamento periódico de cada aba com intervalo configurável em minutos.
+- **Janela de apoio (PIX) ao iniciar**: exibição do QR Code e código **Pix Copia-e-cola** clicável, copiando automaticamente com balão de confirmação por 3 segundos.
+
+### Correções
+- **Captura de atalhos com Shift**: corrigido o reconhecimento de combinações como `Ctrl+Shift+1` para não serem registradas nem interpretadas como `Ctrl+Shift+!`.
+
+## [1.0.2] - 2026-12-23
+
+### Novidades
+- **Auto-atualização pelo GitHub**: verificação automática a cada 30 minutos e aplicação direta de atualizações pelo aplicativo.
+- **Tela cheia (F11)**: adicionado botão dedicado na barra principal e atalho fixo `F11` para alternar tela cheia.
+- **Editor de atalhos personalizados**: configuração das teclas de atalho das ações diretamente nas Configurações.
+
+## [1.0.1] - 2026-12-20
+
+### Novidades
+- **Seleção automática de personagem**: suporte para selecionar e entrar automaticamente com o personagem configurado por aba após o login.
+- **Modo Tablet**: servidor local para controlar e visualizar as 4 abas pelo navegador do tablet na mesma rede Wi-Fi.
+
+### Correções
+- Corrigida a renderização dos painéis, lock de instância única e o recarregamento de todas as abas simultaneamente.
+
+## [1.0.0] - 2026-12-18
+
+### Novidades
+- Lançamento inicial do **RO Multi** com 4 abas simultâneas ativas e isoladas (`persist:pane-1` a `persist:pane-4`).
+- Gerenciador de senhas criptografado com preenchimento automático e preservação de dados entre versões.
+- Barra principal reposicionável (topo, esquerda ou direita) e suporte a minimização na bandeja do sistema.

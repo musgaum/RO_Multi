@@ -18,11 +18,12 @@
           <path d="M2 12h20"></path>
         </svg>
       </button>
-      <button type="button" class="layout-btn" data-layout="cols-4" title="Retrato (4×1)">
+      <button type="button" class="layout-btn" data-layout="cols-4" title="Retrato (1×4)">
         <svg class="btn-icon" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <rect x="5" y="2" width="14" height="20" rx="2"></rect>
-          <path d="M9.5 2v20"></path>
-          <path d="M14.5 2v20"></path>
+          <path d="M5 7h14"></path>
+          <path d="M5 12h14"></path>
+          <path d="M5 17h14"></path>
         </svg>
       </button>
     </div>
@@ -255,6 +256,45 @@
         </section>
 
         <section class="settings-section">
+          <h3>Reconexão automática por aba</h3>
+          <p class="settings-desc">Recarrega automaticamente a aba no intervalo definido (em minutos). Combinado com login e seleção automática de personagem, reconecta sozinho.</p>
+          <div class="auto-reconnect-grid">
+            <div class="auto-reconnect-row">
+              <label class="toggle-row"><input type="checkbox" id="chk-auto-reconnect-1" /><span>Aba 1</span></label>
+              <label class="interval-input-wrap">
+                <span>A cada</span>
+                <input type="number" id="input-auto-reconnect-1" min="1" max="1440" step="1" value="30" />
+                <span>min</span>
+              </label>
+            </div>
+            <div class="auto-reconnect-row">
+              <label class="toggle-row"><input type="checkbox" id="chk-auto-reconnect-2" /><span>Aba 2</span></label>
+              <label class="interval-input-wrap">
+                <span>A cada</span>
+                <input type="number" id="input-auto-reconnect-2" min="1" max="1440" step="1" value="30" />
+                <span>min</span>
+              </label>
+            </div>
+            <div class="auto-reconnect-row">
+              <label class="toggle-row"><input type="checkbox" id="chk-auto-reconnect-3" /><span>Aba 3</span></label>
+              <label class="interval-input-wrap">
+                <span>A cada</span>
+                <input type="number" id="input-auto-reconnect-3" min="1" max="1440" step="1" value="30" />
+                <span>min</span>
+              </label>
+            </div>
+            <div class="auto-reconnect-row">
+              <label class="toggle-row"><input type="checkbox" id="chk-auto-reconnect-4" /><span>Aba 4</span></label>
+              <label class="interval-input-wrap">
+                <span>A cada</span>
+                <input type="number" id="input-auto-reconnect-4" min="1" max="1440" step="1" value="30" />
+                <span>min</span>
+              </label>
+            </div>
+          </div>
+        </section>
+
+        <section class="settings-section">
           <h3>Acesso pelo Tablet (Navegador)</h3>
           <p class="settings-desc">Permite abrir e controlar as 4 abas no navegador do tablet na mesma rede Wi-Fi.</p>
           <div class="settings-toggles">
@@ -272,6 +312,7 @@
           <div class="update-check-row">
             <button type="button" id="check-updates-btn" class="action-btn">Verificar agora</button>
             <button type="button" id="apply-update-settings-btn" class="primary-btn hidden">Atualizar agora</button>
+            <button type="button" id="open-release-notes-btn" class="action-btn">Ver notas da versão</button>
             <span id="update-status-text" class="settings-desc" style="margin:0;"></span>
           </div>
         </section>
@@ -281,6 +322,61 @@
           <p class="settings-desc">URL padrão configurada para as 4 abas: <code>https://play.roclassicidle.com.br/</code></p>
           <button type="button" id="reset-default-urls-btn" class="action-btn">Abrir todas as 4 abas no padrão</button>
         </section>
+      </div>
+    </div>
+  </div>
+
+  <!-- Release Notes Modal -->
+  <div id="release-notes-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="release-notes-title">
+    <div class="modal-card release-notes-card">
+      <div class="modal-header">
+        <h2 id="release-notes-title">✨ Novidades da versão</h2>
+        <button type="button" id="close-release-notes-btn" class="icon-btn" title="Fechar">✕</button>
+      </div>
+      <div id="release-notes-body" class="release-notes-body"></div>
+      <div class="modal-footer">
+        <button type="button" id="release-notes-ok-btn" class="primary-btn">Fechar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Shortcut Conflict Confirmation Modal -->
+  <div id="shortcut-conflict-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="shortcut-conflict-title">
+    <div class="modal-card confirm-card">
+      <div class="modal-header">
+        <h2 id="shortcut-conflict-title">Atalho já em uso</h2>
+        <button type="button" id="close-shortcut-conflict-btn" class="icon-btn" title="Fechar">✕</button>
+      </div>
+      <div id="shortcut-conflict-message" class="confirm-body"></div>
+      <div class="modal-footer">
+        <button type="button" id="shortcut-conflict-cancel-btn" class="action-btn">Cancelar</button>
+        <button type="button" id="shortcut-conflict-confirm-btn" class="primary-btn">Definir mesmo assim</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Donation Modal -->
+  <div id="donation-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="donation-modal-title">
+    <div class="modal-card donation-card">
+      <div class="modal-header">
+        <h2 id="donation-modal-title">Apoie o RO Multi</h2>
+        <button type="button" id="close-donation-btn" class="icon-btn" title="Fechar">✕</button>
+      </div>
+      <div class="donation-body">
+        <p class="donation-message">Considere fazer uma doação, Qualquer valor é bem vindo e me incentiva a continuar! 😊</p>
+        <div class="donation-qr-wrap">
+          <img src="../../assets/pix-qr.png" alt="QR Code PIX" class="donation-qr-img" />
+        </div>
+        <div class="pix-copy-container">
+          <div id="pix-copied-bubble" class="pix-copied-bubble hidden" role="status" aria-live="polite">Código PIX copiado</div>
+          <div id="pix-copy-box" class="pix-copy-box" role="button" tabindex="0" title="Clique para copiar o código PIX">
+            <span class="pix-copy-label">Pix Copia-e-cola:</span>
+            <code id="pix-copy-code" class="pix-copy-code">00020126400014BR.GOV.BCB.PIX0118pix@dofabio.com.br5204000053039865802BR5901N6001C62110507ROMulti63040445</code>
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" id="donation-ok-btn" class="primary-btn">Fechar</button>
       </div>
     </div>
   </div>
