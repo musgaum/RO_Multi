@@ -10,7 +10,7 @@
 </head>
 <body>
   <header class="topbar">
-    <div class="topbar-center" role="group" aria-label="Layout das abas">
+    <div class="topbar-center" role="group" aria-label="Layout das abas" data-i18n-aria="topbarLayoutAria">
       <button type="button" class="layout-btn" data-layout="grid-2x2" title="Paisagem (2×2)">
         <svg class="btn-icon" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <rect x="2" y="5" width="20" height="14" rx="2"></rect>
@@ -34,7 +34,7 @@
           <path d="M21 12a9 9 0 1 1-2.64-6.36"></path>
           <polyline points="21 3 21 9 15 9"></polyline>
         </svg>
-        <span class="btn-text">Recarregar Todas</span>
+        <span class="btn-text" data-i18n="reloadAll">Recarregar Todas</span>
       </button>
       <button type="button" id="open-passwords-btn" class="primary-btn" title="Gerenciar Senhas">
         <svg class="btn-icon" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -42,14 +42,14 @@
           <path d="m21 2-9.6 9.6"></path>
           <path d="m15.5 7.5 3 3L22 7l-3-3"></path>
         </svg>
-        <span class="btn-text">Senhas</span> <span id="passwords-count-badge" class="pill-count">0</span>
+        <span class="btn-text" data-i18n="passwords">Senhas</span> <span id="passwords-count-badge" class="pill-count">0</span>
       </button>
       <button type="button" id="toggle-pane-toolbars-btn" class="action-btn" title="Ocultar/mostrar barras de navegação das abas (Ctrl+Shift+B)">
         <svg class="btn-icon" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"></path>
           <circle cx="12" cy="12" r="3"></circle>
         </svg>
-        <span class="btn-text">Barras</span>
+        <span class="btn-text" data-i18n="bars">Barras</span>
       </button>
       <button type="button" id="toggle-main-bar-btn" class="action-btn" title="Ocultar barra principal (Ctrl+Shift+H)">
         <svg class="btn-icon" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -57,23 +57,23 @@
           <path d="M9 3v18"></path>
           <path d="m16 15-3-3 3-3"></path>
         </svg>
-        <span class="btn-text">Ocultar</span>
+        <span class="btn-text" data-i18n="hide">Ocultar</span>
       </button>
-      <button type="button" id="toggle-fullscreen-btn" class="action-btn" title="Tela cheia (F11)">
+      <button type="button" id="toggle-fullscreen-btn" class="action-btn" title="Tela cheia (F11)" data-i18n-title="fullscreenTitle">
         <svg class="btn-icon" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <path d="M8 3H5a2 2 0 0 0-2 2v3"></path>
           <path d="M21 8V5a2 2 0 0 0-2-2h-3"></path>
           <path d="M3 16v3a2 2 0 0 0 2 2h3"></path>
           <path d="M16 21h3a2 2 0 0 0 2-2v-3"></path>
         </svg>
-        <span class="btn-text">Tela cheia</span>
+        <span class="btn-text" data-i18n="fullscreen">Tela cheia</span>
       </button>
       <button type="button" id="open-settings-btn" class="action-btn" title="Configurações">
         <svg class="btn-icon" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <circle cx="12" cy="12" r="3"></circle>
           <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
         </svg>
-        <span class="btn-text">Config</span>
+        <span class="btn-text" data-i18n="settings">Config</span>
       </button>
     </div>
   </header>
@@ -85,40 +85,40 @@
   <!-- Floating Update Available Banner -->
   <aside id="update-banner" class="update-banner hidden" role="dialog" aria-label="Atualização disponível">
     <div class="save-banner-header">
-      <strong>Nova versão disponível</strong>
-      <button type="button" id="update-banner-close" class="icon-btn" title="Fechar">✕</button>
+      <strong data-i18n="updateAvailableTitle">Nova versão disponível</strong>
+      <button type="button" id="update-banner-close" class="icon-btn" title="Fechar" data-i18n-title="closeTitle">✕</button>
     </div>
     <div id="update-banner-text" class="save-banner-origin"></div>
     <div class="save-banner-actions">
-      <button type="button" id="update-banner-later" class="action-btn">Depois</button>
-      <button type="button" id="update-banner-open" class="action-btn">GitHub</button>
-      <button type="button" id="update-banner-apply" class="primary-btn">Atualizar agora</button>
+      <button type="button" id="update-banner-later" class="action-btn" data-i18n="later">Depois</button>
+      <button type="button" id="update-banner-open" class="action-btn" data-i18n="github">GitHub</button>
+      <button type="button" id="update-banner-apply" class="primary-btn" data-i18n="updateNow">Atualizar agora</button>
     </div>
   </aside>
 
   <!-- Floating Save/Update Password Banner -->
   <aside id="save-banner" class="save-banner hidden" role="dialog" aria-label="Salvar senha">
     <div class="save-banner-header">
-      <strong id="save-banner-title">Salvar senha?</strong>
-      <button type="button" id="save-banner-close" class="icon-btn" title="Fechar">✕</button>
+      <strong id="save-banner-title" data-i18n="saveNewPasswordTitle">Salvar senha?</strong>
+      <button type="button" id="save-banner-close" class="icon-btn" title="Fechar" data-i18n-title="closeTitle">✕</button>
     </div>
     <div class="save-banner-origin" id="save-banner-origin"></div>
     <div class="save-banner-fields">
       <label>
-        <span>Usuário / E-mail</span>
-        <input type="text" id="save-banner-username" placeholder="(opcional)" />
+        <span data-i18n="usernameOrEmail">Usuário / E-mail</span>
+        <input type="text" id="save-banner-username" placeholder="(opcional)" data-i18n-placeholder="optionalPlaceholder" />
       </label>
       <label>
-        <span>Senha</span>
+        <span data-i18n="password">Senha</span>
         <div class="password-input-wrap">
           <input type="password" id="save-banner-password" />
-          <button type="button" id="save-banner-toggle-pass" class="icon-btn" title="Mostrar/ocultar senha">👁</button>
+          <button type="button" id="save-banner-toggle-pass" class="icon-btn" title="Mostrar/ocultar senha" data-i18n-title="togglePasswordTitle">👁</button>
         </div>
       </label>
     </div>
     <div class="save-banner-actions">
-      <button type="button" id="save-banner-ignore" class="action-btn">Ignorar</button>
-      <button type="button" id="save-banner-confirm" class="primary-btn">Salvar</button>
+      <button type="button" id="save-banner-ignore" class="action-btn" data-i18n="ignore">Ignorar</button>
+      <button type="button" id="save-banner-confirm" class="primary-btn" data-i18n="save">Salvar</button>
     </div>
   </aside>
 
@@ -126,37 +126,37 @@
   <div id="passwords-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="modal-title">
     <div class="modal-card">
       <div class="modal-header">
-        <h2 id="modal-title">🔑 Gerenciador de Senhas</h2>
-        <button type="button" id="close-modal-btn" class="icon-btn" title="Fechar">✕</button>
+        <h2 id="modal-title" data-i18n="passwordsModalTitle">🔑 Gerenciador de Senhas</h2>
+        <button type="button" id="close-modal-btn" class="icon-btn" title="Fechar" data-i18n-title="closeTitle">✕</button>
       </div>
 
       <div class="modal-toolbar">
-        <input type="search" id="passwords-search" placeholder="Buscar por site, URL ou usuário..." />
-        <button type="button" id="toggle-new-password-btn" class="primary-btn">+ Nova Senha</button>
+        <input type="search" id="passwords-search" placeholder="Buscar por site, URL ou usuário..." data-i18n-placeholder="passwordsSearchPlaceholder" />
+        <button type="button" id="toggle-new-password-btn" class="primary-btn" data-i18n="newPasswordBtn">+ Nova Senha</button>
       </div>
 
       <form id="password-form" class="password-form hidden">
         <input type="hidden" id="form-entry-id" />
         <div class="form-grid">
           <label>
-            <span>Site / URL *</span>
+            <span data-i18n="siteUrlLabel">Site / URL *</span>
             <input type="text" id="form-url" placeholder="https://exemplo.com/login" required />
           </label>
           <label>
-            <span>Usuário / E-mail</span>
+            <span data-i18n="usernameOrEmail">Usuário / E-mail</span>
             <input type="text" id="form-username" placeholder="usuario@exemplo.com" />
           </label>
           <label>
-            <span>Senha *</span>
+            <span data-i18n="passwordRequiredLabel">Senha *</span>
             <div class="password-input-wrap">
               <input type="password" id="form-password" required />
-              <button type="button" id="form-toggle-pass" class="icon-btn" title="Mostrar/ocultar">👁</button>
+              <button type="button" id="form-toggle-pass" class="icon-btn" title="Mostrar/ocultar" data-i18n-title="togglePasswordTitle">👁</button>
             </div>
           </label>
           <label>
-            <span>Aba preferida</span>
+            <span data-i18n="preferredPaneLabel">Aba preferida</span>
             <select id="form-pane">
-              <option value="">Qualquer aba</option>
+              <option value="" data-i18n="anyPaneOption">Qualquer aba</option>
               <option value="1">Aba 1</option>
               <option value="2">Aba 2</option>
               <option value="3">Aba 3</option>
@@ -165,8 +165,8 @@
           </label>
         </div>
         <div class="form-actions">
-          <button type="button" id="form-cancel-btn" class="action-btn">Cancelar</button>
-          <button type="submit" class="primary-btn">Salvar Credencial</button>
+          <button type="button" id="form-cancel-btn" class="action-btn" data-i18n="cancel">Cancelar</button>
+          <button type="submit" class="primary-btn" data-i18n="saveCredential">Salvar Credencial</button>
         </div>
       </form>
 
@@ -178,149 +178,182 @@
   <div id="settings-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="settings-modal-title">
     <div class="modal-card settings-card">
       <div class="modal-header">
-        <h2 id="settings-modal-title">⚙ Configurações</h2>
-        <button type="button" id="close-settings-btn" class="icon-btn" title="Fechar">✕</button>
+        <h2 id="settings-modal-title" data-i18n="settingsModalTitle">⚙ Configurações</h2>
+        <button type="button" id="close-settings-btn" class="icon-btn" title="Fechar" data-i18n-title="closeTitle">✕</button>
       </div>
 
       <div class="settings-body">
         <section class="settings-section">
-          <h3>Posição da barra principal</h3>
-          <p class="settings-desc">Escolha se a barra de controles fica no topo ou nas laterais da tela.</p>
-          <div class="settings-options" role="group" aria-label="Posição da barra principal">
-            <button type="button" class="option-btn bar-pos-btn" data-bar-position="top">Topo</button>
-            <button type="button" class="option-btn bar-pos-btn" data-bar-position="left">Lateral Esquerda</button>
-            <button type="button" class="option-btn bar-pos-btn" data-bar-position="right">Lateral Direita</button>
+          <h3 data-i18n="settingsLanguageTitle">Idioma</h3>
+          <p class="settings-desc" data-i18n="settingsLanguageDesc">Escolha o idioma de exibição do aplicativo.</p>
+          <div class="settings-options" role="group" aria-label="Idioma">
+            <button type="button" class="option-btn lang-option-btn" data-lang="pt-BR">
+              <svg class="flag-svg" viewBox="0 0 24 16" aria-hidden="true">
+                <rect width="24" height="16" rx="2" fill="#009c3b"/>
+                <polygon points="12,2 22,8 12,14 2,8" fill="#ffdf00"/>
+                <circle cx="12" cy="8" r="3.2" fill="#002776"/>
+              </svg>
+              <span>Português (Brasil)</span>
+            </button>
+            <button type="button" class="option-btn lang-option-btn" data-lang="en-US">
+              <svg class="flag-svg" viewBox="0 0 24 16" aria-hidden="true">
+                <rect width="24" height="16" rx="2" fill="#ffffff"/>
+                <rect y="0" width="24" height="2" fill="#b22234"/>
+                <rect y="4" width="24" height="2" fill="#b22234"/>
+                <rect y="8" width="24" height="2" fill="#b22234"/>
+                <rect y="12" width="24" height="2" fill="#b22234"/>
+                <rect width="11" height="8" rx="1" fill="#3c3b6e"/>
+              </svg>
+              <span>English</span>
+            </button>
+            <button type="button" class="option-btn lang-option-btn" data-lang="es-ES">
+              <svg class="flag-svg" viewBox="0 0 24 16" aria-hidden="true">
+                <rect width="24" height="16" rx="2" fill="#aa151b"/>
+                <rect y="4" width="24" height="8" fill="#f1bf00"/>
+              </svg>
+              <span>Español</span>
+            </button>
           </div>
         </section>
 
         <section class="settings-section">
-          <h3>Visibilidade das barras</h3>
-          <p class="settings-desc">Você também pode alternar rapidamente usando atalhos de teclado.</p>
+          <h3 data-i18n="settingsBarPosTitle">Posição da barra principal</h3>
+          <p class="settings-desc" data-i18n="settingsBarPosDesc">Escolha se a barra de controles fica no topo ou nas laterais da tela.</p>
+          <div class="settings-options" role="group" aria-label="Posição da barra principal">
+            <button type="button" class="option-btn bar-pos-btn" data-bar-position="top" data-i18n="barTop">Topo</button>
+            <button type="button" class="option-btn bar-pos-btn" data-bar-position="left" data-i18n="barLeft">Lateral Esquerda</button>
+            <button type="button" class="option-btn bar-pos-btn" data-bar-position="right" data-i18n="barRight">Lateral Direita</button>
+          </div>
+        </section>
+
+        <section class="settings-section">
+          <h3 data-i18n="settingsVisibilityTitle">Visibilidade das barras</h3>
+          <p class="settings-desc" data-i18n="settingsVisibilityDesc">Você também pode alternar rapidamente usando atalhos de teclado.</p>
           <div class="settings-toggles">
             <label class="toggle-row">
               <input type="checkbox" id="chk-hide-pane-toolbars" />
-              <span>Ocultar barras de navegação das 4 abas (<code>Ctrl+Shift+B</code>)</span>
+              <span data-i18n="chkHidePaneToolbarsLabel">Ocultar barras de navegação das 4 abas</span>
             </label>
             <label class="toggle-row">
               <input type="checkbox" id="chk-hide-main-bar" />
-              <span>Ocultar barra principal (<code>Ctrl+Shift+H</code>)</span>
+              <span data-i18n="chkHideMainBarLabel">Ocultar barra principal</span>
             </label>
           </div>
         </section>
 
         <section class="settings-section">
-          <h3>Atalhos de teclado</h3>
-          <p class="settings-desc">Clique em um atalho e pressione a nova combinação. Tela cheia é sempre <code>F11</code>.</p>
+          <h3 data-i18n="settingsShortcutsTitle">Atalhos de teclado</h3>
+          <p class="settings-desc" data-i18n="settingsShortcutsDesc">Clique em um atalho e pressione a nova combinação. Tela cheia é sempre F11.</p>
           <div id="shortcuts-list" class="shortcuts-list"></div>
           <div style="margin-top: 8px;">
-            <button type="button" id="reset-shortcuts-btn" class="action-btn">Restaurar padrões</button>
+            <button type="button" id="reset-shortcuts-btn" class="action-btn" data-i18n="resetDefaults">Restaurar padrões</button>
           </div>
         </section>
 
         <section class="settings-section">
-          <h3>Bandeja do sistema</h3>
-          <p class="settings-desc">Mantém todas as 4 abas ativas em segundo plano mesmo com a janela oculta. Para encerrar, clique com o botão direito no ícone da bandeja e escolha <strong>Sair</strong>.</p>
+          <h3 data-i18n="settingsTrayTitle">Bandeja do sistema</h3>
+          <p class="settings-desc" data-i18n="settingsTrayDesc">Mantém todas as 4 abas ativas em segundo plano mesmo com a janela oculta. Para encerrar, clique com o botão direito no ícone da bandeja e escolha Sair.</p>
           <div class="settings-toggles">
             <label class="toggle-row">
               <input type="checkbox" id="chk-minimize-to-tray" />
-              <span>Ao clicar em fechar (X), ocultar na bandeja do sistema</span>
+              <span data-i18n="chkMinimizeToTrayLabel">Ao clicar em fechar (X), ocultar na bandeja do sistema</span>
             </label>
           </div>
         </section>
 
         <section class="settings-section">
-          <h3>Seleção automática de personagem</h3>
-          <p class="settings-desc">Ao entrar na tela de personagens, seleciona e entra automaticamente. Deixe o nome vazio para usar o 1º personagem.</p>
+          <h3 data-i18n="settingsAutoCharTitle">Seleção automática de personagem</h3>
+          <p class="settings-desc" data-i18n="settingsAutoCharDesc">Ao entrar na tela de personagens, seleciona e entra automaticamente. Deixe o nome vazio para usar o 1º personagem.</p>
           <div class="auto-char-grid">
             <div class="auto-char-row">
-              <label class="toggle-row"><input type="checkbox" id="chk-auto-char-1" /><span>Aba 1</span></label>
-              <input type="text" id="input-auto-char-1" list="datalist-auto-char-1" placeholder="Nome do personagem (vazio = 1º)" />
+              <label class="toggle-row"><input type="checkbox" id="chk-auto-char-1" /><span class="pane-label-text" data-pane-id="1">Aba 1</span></label>
+              <input type="text" id="input-auto-char-1" list="datalist-auto-char-1" placeholder="Nome do personagem (vazio = 1º)" data-i18n-placeholder="autoCharPlaceholder" />
               <datalist id="datalist-auto-char-1"></datalist>
             </div>
             <div class="auto-char-row">
-              <label class="toggle-row"><input type="checkbox" id="chk-auto-char-2" /><span>Aba 2</span></label>
-              <input type="text" id="input-auto-char-2" list="datalist-auto-char-2" placeholder="Nome do personagem (vazio = 1º)" />
+              <label class="toggle-row"><input type="checkbox" id="chk-auto-char-2" /><span class="pane-label-text" data-pane-id="2">Aba 2</span></label>
+              <input type="text" id="input-auto-char-2" list="datalist-auto-char-2" placeholder="Nome do personagem (vazio = 1º)" data-i18n-placeholder="autoCharPlaceholder" />
               <datalist id="datalist-auto-char-2"></datalist>
             </div>
             <div class="auto-char-row">
-              <label class="toggle-row"><input type="checkbox" id="chk-auto-char-3" /><span>Aba 3</span></label>
-              <input type="text" id="input-auto-char-3" list="datalist-auto-char-3" placeholder="Nome do personagem (vazio = 1º)" />
+              <label class="toggle-row"><input type="checkbox" id="chk-auto-char-3" /><span class="pane-label-text" data-pane-id="3">Aba 3</span></label>
+              <input type="text" id="input-auto-char-3" list="datalist-auto-char-3" placeholder="Nome do personagem (vazio = 1º)" data-i18n-placeholder="autoCharPlaceholder" />
               <datalist id="datalist-auto-char-3"></datalist>
             </div>
             <div class="auto-char-row">
-              <label class="toggle-row"><input type="checkbox" id="chk-auto-char-4" /><span>Aba 4</span></label>
-              <input type="text" id="input-auto-char-4" list="datalist-auto-char-4" placeholder="Nome do personagem (vazio = 1º)" />
+              <label class="toggle-row"><input type="checkbox" id="chk-auto-char-4" /><span class="pane-label-text" data-pane-id="4">Aba 4</span></label>
+              <input type="text" id="input-auto-char-4" list="datalist-auto-char-4" placeholder="Nome do personagem (vazio = 1º)" data-i18n-placeholder="autoCharPlaceholder" />
               <datalist id="datalist-auto-char-4"></datalist>
             </div>
           </div>
         </section>
 
         <section class="settings-section">
-          <h3>Reconexão automática por aba</h3>
-          <p class="settings-desc">Recarrega automaticamente a aba no intervalo definido (em minutos). Combinado com login e seleção automática de personagem, reconecta sozinho.</p>
+          <h3 data-i18n="settingsAutoReconnectTitle">Reconexão automática por aba</h3>
+          <p class="settings-desc" data-i18n="settingsAutoReconnectDesc">Recarrega automaticamente a aba no intervalo definido (em minutos). Combinado com login e seleção automática de personagem, reconecta sozinho.</p>
           <div class="auto-reconnect-grid">
             <div class="auto-reconnect-row">
-              <label class="toggle-row"><input type="checkbox" id="chk-auto-reconnect-1" /><span>Aba 1</span></label>
+              <label class="toggle-row"><input type="checkbox" id="chk-auto-reconnect-1" /><span class="pane-label-text" data-pane-id="1">Aba 1</span></label>
               <label class="interval-input-wrap">
-                <span>A cada</span>
+                <span data-i18n="everyLabel">A cada</span>
                 <input type="number" id="input-auto-reconnect-1" min="1" max="1440" step="1" value="30" />
-                <span>min</span>
+                <span data-i18n="minLabel">min</span>
               </label>
             </div>
             <div class="auto-reconnect-row">
-              <label class="toggle-row"><input type="checkbox" id="chk-auto-reconnect-2" /><span>Aba 2</span></label>
+              <label class="toggle-row"><input type="checkbox" id="chk-auto-reconnect-2" /><span class="pane-label-text" data-pane-id="2">Aba 2</span></label>
               <label class="interval-input-wrap">
-                <span>A cada</span>
+                <span data-i18n="everyLabel">A cada</span>
                 <input type="number" id="input-auto-reconnect-2" min="1" max="1440" step="1" value="30" />
-                <span>min</span>
+                <span data-i18n="minLabel">min</span>
               </label>
             </div>
             <div class="auto-reconnect-row">
-              <label class="toggle-row"><input type="checkbox" id="chk-auto-reconnect-3" /><span>Aba 3</span></label>
+              <label class="toggle-row"><input type="checkbox" id="chk-auto-reconnect-3" /><span class="pane-label-text" data-pane-id="3">Aba 3</span></label>
               <label class="interval-input-wrap">
-                <span>A cada</span>
+                <span data-i18n="everyLabel">A cada</span>
                 <input type="number" id="input-auto-reconnect-3" min="1" max="1440" step="1" value="30" />
-                <span>min</span>
+                <span data-i18n="minLabel">min</span>
               </label>
             </div>
             <div class="auto-reconnect-row">
-              <label class="toggle-row"><input type="checkbox" id="chk-auto-reconnect-4" /><span>Aba 4</span></label>
+              <label class="toggle-row"><input type="checkbox" id="chk-auto-reconnect-4" /><span class="pane-label-text" data-pane-id="4">Aba 4</span></label>
               <label class="interval-input-wrap">
-                <span>A cada</span>
+                <span data-i18n="everyLabel">A cada</span>
                 <input type="number" id="input-auto-reconnect-4" min="1" max="1440" step="1" value="30" />
-                <span>min</span>
+                <span data-i18n="minLabel">min</span>
               </label>
             </div>
           </div>
         </section>
 
         <section class="settings-section">
-          <h3>Acesso pelo Tablet (Navegador)</h3>
-          <p class="settings-desc">Permite abrir e controlar as 4 abas no navegador do tablet na mesma rede Wi-Fi.</p>
+          <h3 data-i18n="settingsBrowserAccessTitle">Acesso pelo Tablet (Navegador)</h3>
+          <p class="settings-desc" data-i18n="settingsBrowserAccessDesc">Permite abrir e controlar as 4 abas pelo navegador de outro dispositivo na mesma rede Wi-Fi.</p>
           <div class="settings-toggles">
             <label class="toggle-row">
               <input type="checkbox" id="chk-tablet-server" />
-              <span>Ativar acesso pelo navegador do tablet</span>
+              <span data-i18n="chkBrowserAccessLabel">Ativar acesso pelo navegador</span>
             </label>
           </div>
           <div id="tablet-urls-box" class="tablet-urls-box hidden"></div>
         </section>
 
         <section class="settings-section">
-          <h3>Atualizações (GitHub)</h3>
-          <p class="settings-desc">Versão atual: <code id="app-version-label">v1.0.0</code> · Checagem automática a cada 30 min.</p>
+          <h3 data-i18n="settingsUpdatesTitle">Atualizações (GitHub)</h3>
+          <p class="settings-desc"><span data-i18n="settingsUpdatesDesc">Checagem automática a cada 30 min · Versão atual:</span> <code id="app-version-label">v1.0.0</code></p>
           <div class="update-check-row">
-            <button type="button" id="check-updates-btn" class="action-btn">Verificar agora</button>
-            <button type="button" id="apply-update-settings-btn" class="primary-btn hidden">Atualizar agora</button>
-            <button type="button" id="open-release-notes-btn" class="action-btn">Ver notas da versão</button>
+            <button type="button" id="check-updates-btn" class="action-btn" data-i18n="checkNow">Verificar agora</button>
+            <button type="button" id="apply-update-settings-btn" class="primary-btn hidden" data-i18n="updateNow">Atualizar agora</button>
+            <button type="button" id="open-release-notes-btn" class="action-btn" data-i18n="viewReleaseNotes">Ver notas da versão</button>
             <span id="update-status-text" class="settings-desc" style="margin:0;"></span>
           </div>
         </section>
 
         <section class="settings-section">
-          <h3>Página inicial padrão</h3>
-          <p class="settings-desc">URL padrão configurada para as 4 abas: <code>https://play.roclassicidle.com.br/</code></p>
-          <button type="button" id="reset-default-urls-btn" class="action-btn">Abrir todas as 4 abas no padrão</button>
+          <h3 data-i18n="settingsDefaultUrlTitle">Página inicial padrão</h3>
+          <p class="settings-desc"><span data-i18n="settingsDefaultUrlDesc">URL padrão configurada para as 4 abas:</span> <code>https://play.roclassicidle.com.br/</code></p>
+          <button type="button" id="reset-default-urls-btn" class="action-btn" data-i18n="openAllDefaultBtn">Abrir todas as 4 abas no padrão</button>
         </section>
       </div>
     </div>
@@ -330,12 +363,12 @@
   <div id="release-notes-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="release-notes-title">
     <div class="modal-card release-notes-card">
       <div class="modal-header">
-        <h2 id="release-notes-title">✨ Novidades da versão</h2>
-        <button type="button" id="close-release-notes-btn" class="icon-btn" title="Fechar">✕</button>
+        <h2 id="release-notes-title" data-i18n="releaseNotesTitle">✨ Novidades da versão</h2>
+        <button type="button" id="close-release-notes-btn" class="icon-btn" title="Fechar" data-i18n-title="closeTitle">✕</button>
       </div>
       <div id="release-notes-body" class="release-notes-body"></div>
       <div class="modal-footer">
-        <button type="button" id="release-notes-ok-btn" class="primary-btn">Fechar</button>
+        <button type="button" id="release-notes-ok-btn" class="primary-btn" data-i18n="close">Fechar</button>
       </div>
     </div>
   </div>
@@ -344,13 +377,13 @@
   <div id="shortcut-conflict-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="shortcut-conflict-title">
     <div class="modal-card confirm-card">
       <div class="modal-header">
-        <h2 id="shortcut-conflict-title">Atalho já em uso</h2>
-        <button type="button" id="close-shortcut-conflict-btn" class="icon-btn" title="Fechar">✕</button>
+        <h2 id="shortcut-conflict-title" data-i18n="shortcutConflictTitle">Atalho já em uso</h2>
+        <button type="button" id="close-shortcut-conflict-btn" class="icon-btn" title="Fechar" data-i18n-title="closeTitle">✕</button>
       </div>
       <div id="shortcut-conflict-message" class="confirm-body"></div>
       <div class="modal-footer">
-        <button type="button" id="shortcut-conflict-cancel-btn" class="action-btn">Cancelar</button>
-        <button type="button" id="shortcut-conflict-confirm-btn" class="primary-btn">Definir mesmo assim</button>
+        <button type="button" id="shortcut-conflict-cancel-btn" class="action-btn" data-i18n="cancel">Cancelar</button>
+        <button type="button" id="shortcut-conflict-confirm-btn" class="primary-btn" data-i18n="assignAnyway">Definir mesmo assim</button>
       </div>
     </div>
   </div>
@@ -359,28 +392,69 @@
   <div id="donation-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="donation-modal-title">
     <div class="modal-card donation-card">
       <div class="modal-header">
-        <h2 id="donation-modal-title">Apoie o RO Multi</h2>
-        <button type="button" id="close-donation-btn" class="icon-btn" title="Fechar">✕</button>
+        <h2 id="donation-modal-title" data-i18n="donationTitle">Apoie o RO Multi</h2>
+        <button type="button" id="close-donation-btn" class="icon-btn" title="Fechar" data-i18n-title="closeTitle">✕</button>
       </div>
       <div class="donation-body">
-        <p class="donation-message">Considere fazer uma doação, Qualquer valor é bem vindo e me incentiva a continuar! 😊</p>
+        <p class="donation-message" data-i18n="donationMessage">Considere fazer uma doação, Qualquer valor é bem vindo e me incentiva a continuar! 😊</p>
         <div class="donation-qr-wrap">
           <img src="../../assets/pix-qr.png" alt="QR Code PIX" class="donation-qr-img" />
         </div>
         <div class="pix-copy-container">
-          <div id="pix-copied-bubble" class="pix-copied-bubble hidden" role="status" aria-live="polite">Código PIX copiado</div>
-          <div id="pix-copy-box" class="pix-copy-box" role="button" tabindex="0" title="Clique para copiar o código PIX">
-            <span class="pix-copy-label">Pix Copia-e-cola:</span>
+          <div id="pix-copied-bubble" class="pix-copied-bubble hidden" role="status" aria-live="polite" data-i18n="pixCopiedBubble">Código PIX copiado</div>
+          <div id="pix-copy-box" class="pix-copy-box" role="button" tabindex="0" title="Clique para copiar o código PIX" data-i18n-title="pixCopyTitle">
+            <span class="pix-copy-label" data-i18n="pixCopyLabel">Pix Copia-e-cola:</span>
             <code id="pix-copy-code" class="pix-copy-code">00020126400014BR.GOV.BCB.PIX0118pix@dofabio.com.br5204000053039865802BR5901N6001C62110507ROMulti63040445</code>
           </div>
         </div>
       </div>
       <div class="modal-footer">
-        <button type="button" id="donation-ok-btn" class="primary-btn">Fechar</button>
+        <button type="button" id="donation-ok-btn" class="primary-btn" data-i18n="close">Fechar</button>
       </div>
     </div>
   </div>
 
+  <!-- First-Run Language Selection Modal -->
+  <div id="language-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="language-modal-title">
+    <div class="modal-card language-card">
+      <div class="modal-header">
+        <h2 id="language-modal-title">Idioma · Language</h2>
+      </div>
+      <div class="language-body">
+        <p class="language-subtitle">Escolha seu idioma · Choose your language · Elige tu idioma</p>
+        <div class="language-choices-grid">
+          <button type="button" class="lang-choice-btn" data-lang="pt-BR">
+            <svg class="flag-svg flag-lg" viewBox="0 0 24 16" aria-hidden="true">
+              <rect width="24" height="16" rx="2" fill="#009c3b"/>
+              <polygon points="12,2 22,8 12,14 2,8" fill="#ffdf00"/>
+              <circle cx="12" cy="8" r="3.2" fill="#002776"/>
+            </svg>
+            <span>Português (Brasil)</span>
+          </button>
+          <button type="button" class="lang-choice-btn" data-lang="en-US">
+            <svg class="flag-svg flag-lg" viewBox="0 0 24 16" aria-hidden="true">
+              <rect width="24" height="16" rx="2" fill="#ffffff"/>
+              <rect y="0" width="24" height="2" fill="#b22234"/>
+              <rect y="4" width="24" height="2" fill="#b22234"/>
+              <rect y="8" width="24" height="2" fill="#b22234"/>
+              <rect y="12" width="24" height="2" fill="#b22234"/>
+              <rect width="11" height="8" rx="1" fill="#3c3b6e"/>
+            </svg>
+            <span>English</span>
+          </button>
+          <button type="button" class="lang-choice-btn" data-lang="es-ES">
+            <svg class="flag-svg flag-lg" viewBox="0 0 24 16" aria-hidden="true">
+              <rect width="24" height="16" rx="2" fill="#aa151b"/>
+              <rect y="4" width="24" height="8" fill="#f1bf00"/>
+            </svg>
+            <span>Español</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="i18n.js"></script>
   <script src="renderer.js"></script>
 </body>
 </html>

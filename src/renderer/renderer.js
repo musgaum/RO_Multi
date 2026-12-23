@@ -40,6 +40,9 @@ const closeDonationBtn = document.getElementById('close-donation-btn');
 const donationOkBtn = document.getElementById('donation-ok-btn');
 const pixCopyBox = document.getElementById('pix-copy-box');
 const pixCopiedBubble = document.getElementById('pix-copied-bubble');
+const languageModal = document.getElementById('language-modal');
+const langChoiceButtons = Array.from(document.querySelectorAll('.lang-choice-btn'));
+const langOptionButtons = Array.from(document.querySelectorAll('.lang-option-btn'));
 const updateBanner = document.getElementById('update-banner');
 const updateBannerText = document.getElementById('update-banner-text');
 const updateBannerClose = document.getElementById('update-banner-close');
@@ -120,16 +123,21 @@ let revealedIds = new Set();
 let recordingAction = null;
 let pendingShortcutConflict = null;
 let pixCopiedTimer = null;
-let pendingDonationAfterReleaseNotes = false;
+let currentLanguage = 'pt-BR';
+let startupModalQueue = [];
+
+function tr(key, params = {}) {
+  return window.I18N ? window.I18N.t(currentLanguage, key, params) : key;
+}
 
 const SHORTCUT_ITEMS = [
-  { action: 'togglePaneToolbars', label: 'Ocultar/mostrar barras das abas' },
-  { action: 'toggleMainBar', label: 'Ocultar/mostrar barra principal' },
-  { action: 'reloadAll', label: 'Recarregar todas as abas' },
-  { action: 'layoutGrid', label: 'Layout Paisagem (2×2)' },
-  { action: 'layoutCols', label: 'Layout Retrato (1×4)' },
-  { action: 'openPasswords', label: 'Abrir Gerenciador de Senhas' },
-  { action: 'openSettings', label: 'Abrir Configurações' }
+  { action: 'togglePaneToolbars', labelKey: 'shortcut_togglePaneToolbars' },
+  { action: 'toggleMainBar', labelKey: 'shortcut_toggleMainBar' },
+  { action: 'reloadAll', labelKey: 'shortcut_reloadAll' },
+  { action: 'layoutGrid', labelKey: 'shortcut_layoutGrid' },
+  { action: 'layoutCols', labelKey: 'shortcut_layoutCols' },
+  { action: 'openPasswords', labelKey: 'shortcut_openPasswords' },
+  { action: 'openSettings', labelKey: 'shortcut_openSettings' }
 ];
 
 function normalizeUrlInput(raw) {
@@ -196,15 +204,48 @@ function toggleMainBar() {
 function updateBarTooltips() {
   const s = appState.shortcuts || {};
   const fmt = (base, key) => (key ? `${base} (${key})` : base);
-  reloadAllBtn.title = fmt('Recarregar todas as 4 abas', s.reloadAll);
-  openPasswordsBtn.title = fmt('Gerenciar Senhas', s.openPasswords);
-  togglePaneToolbarsBtn.title = fmt('Ocultar/mostrar barras de navegação das abas', s.togglePaneToolbars);
-  toggleMainBarBtn.title = fmt('Ocultar barra principal', s.toggleMainBar);
-  openSettingsBtn.title = fmt('Configurações', s.openSettings);
+  reloadAllBtn.title = fmt(tr('reloadAllTitle'), s.reloadAll);
+  openPasswordsBtn.title = fmt(tr('passwordsTitle'), s.openPasswords);
+  togglePaneToolbarsBtn.title = fmt(tr('barsTitle'), s.togglePaneToolbars);
+  toggleMainBarBtn.title = fmt(tr('hideTitle'), s.toggleMainBar);
+  restoreMainBarBtn.title = fmt(tr('restoreMainBarTitle'), s.toggleMainBar);
+  openSettingsBtn.title = fmt(tr('settingsTitle'), s.openSettings);
   const gridBtn = layoutButtons.find((b) => b.dataset.layout === 'grid-2x2');
   const colsBtn = layoutButtons.find((b) => b.dataset.layout === 'cols-4');
-  if (gridBtn) gridBtn.title = fmt('Paisagem (2×2)', s.layoutGrid);
-  if (colsBtn) colsBtn.title = fmt('Retrato (1×4)', s.layoutCols);
+  if (gridBtn) gridBtn.title = fmt(tr('layoutLandscape'), s.layoutGrid);
+  if (colsBtn) colsBtn.title = fmt(tr('layoutPortrait'), s.layoutCols);
+}
+
+function applyLanguage(lang) {
+  currentLanguage =
+    window.I18N && window.I18N.SUPPORTED_LANGUAGES.includes(lang) ? lang : 'pt-BR';
+  if (window.I18N) {
+    window.I18N.applyTranslations(currentLanguage);
+  }
+  langOptionButtons.forEach((btn) => {
+    btn.classList.toggle('active', btn.dataset.lang === currentLanguage);
+  });
+  document.querySelectorAll('.pane-label-text[data-pane-id]').forEach((el) => {
+    el.textContent = tr('paneLabel', { id: el.dataset.paneId });
+  });
+  document.querySelectorAll('#form-pane option[value]').forEach((opt) => {
+    if (opt.value) {
+      opt.textContent = tr('paneLabel', { id: opt.value });
+    }
+  });
+  panes.forEach((p) => {
+    p.backBtn.title = tr('paneBack');
+    p.forwardBtn.title = tr('paneForward');
+    p.reloadBtn.title = tr('paneReload');
+    p.muteBtn.title = tr('paneMute');
+    p.maxBtn.title = tr('paneMaximize');
+    p.urlInput.setAttribute('aria-label', tr('paneUrlAria', { id: p.paneId }));
+  });
+  updateBarTooltips();
+  renderShortcutsEditor();
+  if (!passwordsModal.classList.contains('hidden')) {
+    renderPasswordsList();
+  }
 }
 
 function renderShortcutsEditor() {
@@ -212,13 +253,13 @@ function renderShortcutsEditor() {
   const s = appState.shortcuts || {};
   shortcutsListEl.innerHTML = '';
 
-  SHORTCUT_ITEMS.forEach(({ action, label }) => {
+  SHORTCUT_ITEMS.forEach(({ action, labelKey }) => {
     const row = document.createElement('div');
     row.className = 'shortcut-row';
 
     const lbl = document.createElement('span');
     lbl.className = 'shortcut-label';
-    lbl.textContent = label;
+    lbl.textContent = tr(labelKey);
 
     const controls = document.createElement('div');
     controls.className = 'shortcut-controls';
@@ -229,9 +270,9 @@ function renderShortcutsEditor() {
     const isRec = recordingAction === action;
     if (isRec) {
       captureBtn.classList.add('recording');
-      captureBtn.textContent = 'Pressione tecla...';
+      captureBtn.textContent = tr('pressKey');
     } else {
-      captureBtn.textContent = s[action] || '(desativado)';
+      captureBtn.textContent = s[action] || tr('disabledShortcut');
     }
     captureBtn.addEventListener('click', () => {
       recordingAction = recordingAction === action ? null : action;
@@ -241,7 +282,7 @@ function renderShortcutsEditor() {
     const clearBtn = document.createElement('button');
     clearBtn.type = 'button';
     clearBtn.className = 'shortcut-clear-btn';
-    clearBtn.title = 'Desativar atalho';
+    clearBtn.title = tr('disableShortcutTitle');
     clearBtn.textContent = '✕';
     clearBtn.addEventListener('click', async () => {
       recordingAction = null;
@@ -329,9 +370,9 @@ function showSaveBanner(data, checkResult) {
     status: checkResult.status
   };
   saveBannerTitle.textContent =
-    checkResult.status === 'update' ? 'Atualizar senha salva?' : 'Salvar nova senha?';
-  saveBannerConfirm.textContent = checkResult.status === 'update' ? 'Atualizar' : 'Salvar';
-  saveBannerOrigin.textContent = `${data.origin} (Aba ${data.paneId})`;
+    checkResult.status === 'update' ? tr('updateSavedPasswordTitle') : tr('saveNewPasswordTitle');
+  saveBannerConfirm.textContent = checkResult.status === 'update' ? tr('update') : tr('save');
+  saveBannerOrigin.textContent = `${data.origin} (${tr('paneLabel', { id: data.paneId })})`;
   saveBannerUsername.value = data.username || '';
   saveBannerPassword.value = data.password || '';
   saveBannerPassword.type = 'password';
@@ -360,38 +401,38 @@ function createPaneElement(index, initialUrl) {
   backBtn.type = 'button';
   backBtn.className = 'pane-btn';
   backBtn.textContent = '◀';
-  backBtn.title = 'Voltar';
+  backBtn.title = tr('paneBack');
 
   const forwardBtn = document.createElement('button');
   forwardBtn.type = 'button';
   forwardBtn.className = 'pane-btn';
   forwardBtn.textContent = '▶';
-  forwardBtn.title = 'Avançar';
+  forwardBtn.title = tr('paneForward');
 
   const reloadBtn = document.createElement('button');
   reloadBtn.type = 'button';
   reloadBtn.className = 'pane-btn';
   reloadBtn.textContent = '↻';
-  reloadBtn.title = 'Recarregar aba';
+  reloadBtn.title = tr('paneReload');
 
   const urlInput = document.createElement('input');
   urlInput.type = 'text';
   urlInput.className = 'pane-url-input';
   urlInput.value = initialUrl;
-  urlInput.setAttribute('aria-label', `URL da aba ${paneId}`);
+  urlInput.setAttribute('aria-label', tr('paneUrlAria', { id: paneId }));
 
   const initialMuted = Boolean(appState.mutedPanes?.[index]);
   const muteBtn = document.createElement('button');
   muteBtn.type = 'button';
   muteBtn.className = 'pane-btn';
   muteBtn.textContent = initialMuted ? '🔇' : '🔊';
-  muteBtn.title = 'Silenciar/ativar áudio desta aba';
+  muteBtn.title = tr('paneMute');
 
   const maxBtn = document.createElement('button');
   maxBtn.type = 'button';
   maxBtn.className = 'pane-btn';
   maxBtn.textContent = '⛶';
-  maxBtn.title = 'Maximizar/restaurar esta aba';
+  maxBtn.title = tr('paneMaximize');
 
   toolbar.append(numPill, backBtn, forwardBtn, reloadBtn, urlInput, muteBtn, maxBtn);
 
@@ -549,8 +590,8 @@ function renderPasswordsList() {
     const empty = document.createElement('div');
     empty.className = 'empty-state';
     empty.textContent = cachedPasswords.length === 0
-      ? 'Nenhuma senha salva ainda. Faça login em qualquer aba ou clique em "+ Nova Senha".'
-      : 'Nenhuma credencial encontrada para essa busca.';
+      ? tr('noPasswordsEmpty')
+      : tr('noPasswordsSearchEmpty');
     passwordsList.appendChild(empty);
     return;
   }
@@ -570,16 +611,16 @@ function renderPasswordsList() {
     metaEl.className = 'cred-meta';
 
     const userSpan = document.createElement('span');
-    userSpan.textContent = `Usuário: ${entry.username || '(vazio)'}`;
+    userSpan.textContent = `${tr('usernameOrEmail')}: ${entry.username || tr('noUsername')}`;
 
     const isRevealed = revealedIds.has(entry.id);
     const passSpan = document.createElement('span');
-    passSpan.textContent = `Senha: ${isRevealed ? entry.password : '••••••••'}`;
+    passSpan.textContent = `${tr('password')}: ${isRevealed ? entry.password : '••••••••'}`;
 
     metaEl.append(userSpan, passSpan);
     if (entry.paneId) {
       const paneSpan = document.createElement('span');
-      paneSpan.textContent = `Aba ${entry.paneId}`;
+      paneSpan.textContent = tr('paneLabel', { id: entry.paneId });
       metaEl.appendChild(paneSpan);
     }
 
@@ -591,7 +632,7 @@ function renderPasswordsList() {
     const revealBtn = document.createElement('button');
     revealBtn.type = 'button';
     revealBtn.className = 'action-btn';
-    revealBtn.textContent = isRevealed ? 'Ocultar' : 'Ver';
+    revealBtn.textContent = isRevealed ? tr('hideBtn') : tr('show');
     revealBtn.addEventListener('click', () => {
       if (revealedIds.has(entry.id)) revealedIds.delete(entry.id);
       else revealedIds.add(entry.id);
@@ -601,7 +642,7 @@ function renderPasswordsList() {
     const copyUserBtn = document.createElement('button');
     copyUserBtn.type = 'button';
     copyUserBtn.className = 'action-btn';
-    copyUserBtn.textContent = 'Copiar Usuário';
+    copyUserBtn.textContent = tr('copyUser');
     copyUserBtn.addEventListener('click', () => {
       navigator.clipboard.writeText(entry.username || '');
     });
@@ -609,22 +650,22 @@ function renderPasswordsList() {
     const copyPassBtn = document.createElement('button');
     copyPassBtn.type = 'button';
     copyPassBtn.className = 'action-btn';
-    copyPassBtn.textContent = 'Copiar Senha';
+    copyPassBtn.textContent = tr('copyPass');
     copyPassBtn.addEventListener('click', () => {
       navigator.clipboard.writeText(entry.password || '');
     });
 
     const fillSelect = document.createElement('select');
     fillSelect.className = 'action-btn';
-    fillSelect.title = 'Preencher em uma aba';
+    fillSelect.title = tr('fillInPane');
     const defaultOpt = document.createElement('option');
     defaultOpt.value = '';
-    defaultOpt.textContent = 'Preencher na Aba...';
+    defaultOpt.textContent = tr('fillInPane');
     fillSelect.appendChild(defaultOpt);
     [1, 2, 3, 4].forEach((n) => {
       const opt = document.createElement('option');
       opt.value = String(n);
-      opt.textContent = `Aba ${n}`;
+      opt.textContent = tr('paneLabel', { id: n });
       fillSelect.appendChild(opt);
     });
     fillSelect.addEventListener('change', () => {
@@ -639,7 +680,7 @@ function renderPasswordsList() {
     const editBtn = document.createElement('button');
     editBtn.type = 'button';
     editBtn.className = 'action-btn';
-    editBtn.textContent = 'Editar';
+    editBtn.textContent = tr('edit');
     editBtn.addEventListener('click', () => {
       formEntryId.value = entry.id;
       formUrl.value = entry.url || entry.origin;
@@ -652,7 +693,7 @@ function renderPasswordsList() {
     const deleteBtn = document.createElement('button');
     deleteBtn.type = 'button';
     deleteBtn.className = 'danger-btn';
-    deleteBtn.textContent = 'Excluir';
+    deleteBtn.textContent = tr('delete');
     deleteBtn.addEventListener('click', async () => {
       await window.api.passwords.remove(entry.id);
       await refreshPasswordsCache();
@@ -693,7 +734,7 @@ function renderTabletStatus(status) {
   tabletUrlsBox.innerHTML = '';
   const hint = document.createElement('div');
   hint.style.color = '#94a3b8';
-  hint.textContent = 'Abra no navegador do tablet (mesmo Wi-Fi):';
+  hint.textContent = tr('tabletOpenHint');
   tabletUrlsBox.appendChild(hint);
   (status.urls || []).forEach((u) => {
     const line = document.createElement('div');
@@ -706,7 +747,10 @@ function renderTabletStatus(status) {
 function showUpdateBanner(info) {
   if (!info || !info.hasUpdate) return;
   pendingUpdateUrl = info.url || 'https://github.com/musgaum/RO_Multi';
-  updateBannerText.textContent = `Versão v${info.latestVersion} disponível (atual: v${info.currentVersion}).`;
+  updateBannerText.textContent = tr('updateAvailableMsg', {
+    latest: info.latestVersion,
+    current: info.currentVersion
+  });
   updateBanner.classList.remove('hidden');
 }
 
@@ -741,10 +785,10 @@ function appendInlineMarkdown(parent, text) {
 
 function renderReleaseNotesContent(container, markdown) {
   container.innerHTML = '';
-  const trimmed = String(markdown || '').trim();
+  const trimmed = String(markdown || '').replace(/Full Changelog/gi, 'Todas as mudanças').trim();
   if (!trimmed) {
     const emptyP = document.createElement('p');
-    emptyP.textContent = 'Nenhuma nota de versão detalhada encontrada para esta versão.';
+    emptyP.textContent = tr('releaseNotesEmpty');
     container.appendChild(emptyP);
     return;
   }
@@ -796,11 +840,11 @@ function renderReleaseNotesContent(container, markdown) {
 async function openReleaseNotesModal(version) {
   const targetVer = String(version || currentAppVersion || '').replace(/^v/i, '');
   releaseNotesTitle.textContent = targetVer
-    ? `✨ Novidades da versão v${targetVer}`
-    : '✨ Novidades da versão';
+    ? tr('releaseNotesTitleVersion', { version: targetVer })
+    : tr('releaseNotesTitle');
   releaseNotesBody.innerHTML = '';
   const loadingP = document.createElement('p');
-  loadingP.textContent = 'Carregando notas da versão...';
+  loadingP.textContent = tr('releaseNotesLoading');
   releaseNotesBody.appendChild(loadingP);
   releaseNotesModal.classList.remove('hidden');
 
@@ -813,16 +857,25 @@ async function openReleaseNotesModal(version) {
   }
 }
 
+function openNextStartupModal() {
+  if (startupModalQueue.length === 0) return;
+  const next = startupModalQueue.shift();
+  if (next === 'language') {
+    languageModal.classList.remove('hidden');
+  } else if (next === 'release-notes') {
+    openReleaseNotesModal(currentAppVersion);
+  } else if (next === 'donation') {
+    openDonationModal();
+  }
+}
+
 function closeReleaseNotesModal() {
   releaseNotesModal.classList.add('hidden');
   if (currentAppVersion && appState.lastSeenVersion !== currentAppVersion) {
     appState.lastSeenVersion = currentAppVersion;
     window.api.state.save({ lastSeenVersion: currentAppVersion });
   }
-  if (pendingDonationAfterReleaseNotes) {
-    pendingDonationAfterReleaseNotes = false;
-    openDonationModal();
-  }
+  openNextStartupModal();
 }
 
 function openDonationModal() {
@@ -857,13 +910,11 @@ function closeShortcutConflictModal() {
 function openShortcutReservedModal() {
   pendingShortcutConflict = null;
   shortcutConflictMessage.innerHTML = '';
-  shortcutConflictMessage.appendChild(document.createTextNode('A tecla '));
+  shortcutConflictMessage.appendChild(document.createTextNode(tr('shortcutReservedPrefix')));
   const codeEl = document.createElement('code');
   codeEl.textContent = 'F11';
   shortcutConflictMessage.appendChild(codeEl);
-  shortcutConflictMessage.appendChild(
-    document.createTextNode(' é reservada para Tela cheia e não pode ser atribuída a outra ação.')
-  );
+  shortcutConflictMessage.appendChild(document.createTextNode(tr('shortcutReservedSuffix')));
   shortcutConflictConfirmBtn.classList.add('hidden');
   shortcutConflictModal.classList.remove('hidden');
 }
@@ -871,17 +922,15 @@ function openShortcutReservedModal() {
 function openShortcutConflictModal({ targetAction, combo, conflicts }) {
   pendingShortcutConflict = { targetAction, combo, conflicts };
   shortcutConflictMessage.innerHTML = '';
-  shortcutConflictMessage.appendChild(document.createTextNode('A tecla '));
+  shortcutConflictMessage.appendChild(document.createTextNode(tr('shortcutConflictPrefix')));
   const codeEl = document.createElement('code');
   codeEl.textContent = combo;
   shortcutConflictMessage.appendChild(codeEl);
-  shortcutConflictMessage.appendChild(document.createTextNode(' já está em uso em '));
+  shortcutConflictMessage.appendChild(document.createTextNode(tr('shortcutConflictMiddle')));
   const strongEl = document.createElement('strong');
-  strongEl.textContent = conflicts.map((c) => `"${c.label}"`).join(', ');
+  strongEl.textContent = conflicts.map((c) => `"${tr(c.labelKey)}"`).join(', ');
   shortcutConflictMessage.appendChild(strongEl);
-  shortcutConflictMessage.appendChild(
-    document.createTextNode('. Deseja definir mesmo assim? O atalho anterior será desativado.')
-  );
+  shortcutConflictMessage.appendChild(document.createTextNode(tr('shortcutConflictSuffix')));
   shortcutConflictConfirmBtn.classList.remove('hidden');
   shortcutConflictModal.classList.remove('hidden');
 }
@@ -905,30 +954,30 @@ chkTabletServer.addEventListener('change', async () => {
 async function runLiveUpdate(btnEl, statusEl) {
   const originalText = btnEl.textContent;
   btnEl.disabled = true;
-  btnEl.textContent = 'Atualizando...';
-  if (statusEl) statusEl.textContent = 'Baixando arquivos do GitHub...';
+  btnEl.textContent = tr('updating');
+  if (statusEl) statusEl.textContent = tr('downloadingUpdate');
   const res = await window.api.app.applyUpdate();
   if (!res || !res.ok) {
     btnEl.disabled = false;
     btnEl.textContent = originalText;
-    const msg = res?.error || 'Falha ao atualizar.';
-    if (statusEl) statusEl.textContent = `Erro: ${msg}`;
-    updateBannerText.textContent = `Erro ao atualizar: ${msg}`;
+    const msg = res?.error || tr('updateFailed');
+    if (statusEl) statusEl.textContent = tr('genericError', { msg });
+    updateBannerText.textContent = tr('updateError', { msg });
   }
 }
 
 checkUpdatesBtn.addEventListener('click', async () => {
-  updateStatusText.textContent = 'Verificando...';
+  updateStatusText.textContent = tr('checkingUpdates');
   applyUpdateSettingsBtn.classList.add('hidden');
   const res = await window.api.app.checkUpdates();
   if (res.error) {
-    updateStatusText.textContent = `Erro: ${res.error}`;
+    updateStatusText.textContent = tr('genericError', { msg: res.error });
   } else if (res.hasUpdate) {
-    updateStatusText.textContent = `Nova versão v${res.latestVersion} disponível!`;
+    updateStatusText.textContent = tr('newVersionFound', { latest: res.latestVersion });
     applyUpdateSettingsBtn.classList.remove('hidden');
     showUpdateBanner(res);
   } else {
-    updateStatusText.textContent = `Você já está na versão mais recente (v${res.currentVersion}).`;
+    updateStatusText.textContent = tr('upToDate', { current: res.currentVersion });
   }
 });
 
@@ -995,6 +1044,28 @@ shortcutConflictConfirmBtn.addEventListener('click', async () => {
     pending.combo,
     pending.conflicts.map((c) => c.action)
   );
+});
+
+langOptionButtons.forEach((btn) => {
+  btn.addEventListener('click', async () => {
+    const chosen = btn.dataset.lang;
+    if (!chosen) return;
+    appState.language = chosen;
+    applyLanguage(chosen);
+    await window.api.state.save({ language: chosen });
+  });
+});
+
+langChoiceButtons.forEach((btn) => {
+  btn.addEventListener('click', async () => {
+    const chosen = btn.dataset.lang;
+    if (!chosen) return;
+    appState.language = chosen;
+    applyLanguage(chosen);
+    languageModal.classList.add('hidden');
+    await window.api.state.save({ language: chosen });
+    openNextStartupModal();
+  });
 });
 
 closeDonationBtn.addEventListener('click', closeDonationModal);
@@ -1204,6 +1275,7 @@ async function init() {
   const loadedState = await window.api.state.load();
 
   appState = loadedState;
+  applyLanguage(appState.language || 'pt-BR');
   applyLayout(appState.layout);
   applyBarPosition(appState.barPosition);
   applyUiVisibility(appState.hidePaneToolbars, appState.hideMainBar);
@@ -1280,12 +1352,15 @@ async function init() {
   await refreshPasswordsCache();
 
   if (!isSmoke) {
-    if (currentAppVersion && appState.lastSeenVersion !== currentAppVersion) {
-      pendingDonationAfterReleaseNotes = true;
-      openReleaseNotesModal(currentAppVersion);
-    } else {
-      openDonationModal();
+    startupModalQueue = [];
+    if (!appState.language) {
+      startupModalQueue.push('language');
     }
+    if (currentAppVersion && appState.lastSeenVersion !== currentAppVersion) {
+      startupModalQueue.push('release-notes');
+    }
+    startupModalQueue.push('donation');
+    openNextStartupModal();
   }
 
   if (isSmoke) {

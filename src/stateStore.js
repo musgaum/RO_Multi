@@ -26,6 +26,7 @@ const DEFAULT_STATE = {
   maximizedPaneId: null,
   windowBounds: null,
   lastSeenVersion: '',
+  language: '',
   urls: [DEFAULT_URL, DEFAULT_URL, DEFAULT_URL, DEFAULT_URL],
   autoCharacters: [
     { enabled: false, name: '' },
@@ -44,6 +45,7 @@ const DEFAULT_STATE = {
 
 const VALID_LAYOUTS = new Set(['grid-2x2', 'cols-4', 'rows-2']);
 const VALID_BAR_POSITIONS = new Set(['top', 'left', 'right']);
+const VALID_LANGUAGES = new Set(['pt-BR', 'en-US', 'es-ES']);
 
 function getStatePath() {
   return path.join(app.getPath('userData'), 'state.json');
@@ -117,6 +119,7 @@ function normalizeState(raw) {
     shortcuts[action] = typeof rawShortcuts[action] === 'string' ? rawShortcuts[action].trim() : def;
   }
   const lastSeenVersion = typeof raw?.lastSeenVersion === 'string' ? raw.lastSeenVersion.trim() : '';
+  const language = VALID_LANGUAGES.has(raw?.language) ? raw.language : '';
   return {
     layout,
     barPosition,
@@ -129,6 +132,7 @@ function normalizeState(raw) {
     maximizedPaneId,
     windowBounds,
     lastSeenVersion,
+    language,
     urls,
     autoCharacters,
     autoReconnect,

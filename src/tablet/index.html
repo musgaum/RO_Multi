@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>RO-Multi — Controle Tablet</title>
+  <title>RO-Multi — Navegador</title>
   <style>
     :root {
       --bg: #0b1120;
@@ -36,58 +36,55 @@
       flex-wrap: wrap;
       align-items: center;
       justify-content: space-between;
-      gap: 6px;
-      padding: 6px 8px;
+      gap: 4px;
+      padding: 3px 6px;
       background: var(--surface);
       border-bottom: 1px solid var(--border);
     }
     .group {
       display: flex;
       align-items: center;
-      gap: 6px;
+      gap: 4px;
     }
     button {
-      border: 1px solid var(--border);
-      background: var(--surface-2);
-      color: var(--text);
-      border-radius: 6px;
-      padding: 7px 11px;
-      font-size: 13px;
+      border: 1px solid rgba(148, 163, 184, 0.22);
+      background: transparent;
+      color: var(--muted);
+      border-radius: 5px;
+      padding: 4px 7px;
+      font-size: 11px;
+      line-height: 1;
       cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+    }
+    button:hover {
+      color: var(--text);
+      border-color: var(--border);
+      background: rgba(255, 255, 255, 0.04);
     }
     button.active {
       background: var(--accent);
       border-color: var(--accent);
+      color: #ffffff;
       font-weight: 600;
-    }
-    .text-controls {
-      display: flex;
-      align-items: center;
-      gap: 6px;
-      flex: 1 1 240px;
-      max-width: 420px;
-    }
-    .text-controls input {
-      flex: 1 1 auto;
-      min-width: 100px;
-      height: 34px;
-      padding: 0 10px;
-      border-radius: 6px;
-      border: 1px solid var(--border);
-      background: var(--bg);
-      color: var(--text);
-      font-size: 14px;
     }
     .grid {
       flex: 1 1 auto;
       min-height: 0;
       display: grid;
-      gap: 4px;
-      padding: 4px;
+      gap: 2px;
+      padding: 2px;
     }
-    .grid.mode-all {
+    .grid.mode-landscape {
       grid-template-columns: repeat(2, minmax(0, 1fr));
       grid-template-rows: repeat(2, minmax(0, 1fr));
+    }
+    .grid.mode-portrait {
+      grid-template-columns: minmax(0, 1fr);
+      grid-template-rows: repeat(4, minmax(0, 1fr));
     }
     .grid.mode-single {
       grid-template-columns: minmax(0, 1fr);
@@ -101,25 +98,27 @@
       min-height: 0;
       background: #000;
       border: 1px solid var(--border);
-      border-radius: 6px;
+      border-radius: 4px;
       overflow: hidden;
     }
     .card.hidden {
       display: none;
     }
     .card-head {
-      flex: 0 0 28px;
+      flex: 0 0 20px;
       display: flex;
       align-items: center;
       justify-content: space-between;
-      padding: 0 8px;
+      padding: 0 6px;
       background: var(--surface);
       border-bottom: 1px solid var(--border);
-      font-size: 12px;
+      font-size: 10px;
+      color: var(--muted);
     }
     .card-head button {
-      padding: 2px 8px;
-      font-size: 11px;
+      padding: 1px 5px;
+      font-size: 10px;
+      border-radius: 4px;
     }
     .viewport {
       flex: 1 1 auto;
@@ -143,39 +142,47 @@
 <body>
   <header class="bar">
     <div class="group">
-      <button type="button" class="view-btn active" data-view="all">2×2</button>
-      <button type="button" class="view-btn" data-view="1">Aba 1</button>
-      <button type="button" class="view-btn" data-view="2">Aba 2</button>
-      <button type="button" class="view-btn" data-view="3">Aba 3</button>
-      <button type="button" class="view-btn" data-view="4">Aba 4</button>
-    </div>
-
-    <div class="text-controls">
-      <input type="text" id="text-input" placeholder="Digitar texto na aba ativa..." />
-      <button type="button" id="send-text-btn">Enviar</button>
-      <button type="button" id="send-enter-btn">Enter</button>
+      <button type="button" class="view-btn active" data-view="landscape" title="Paisagem (2×2)">
+        <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <rect x="2" y="5" width="20" height="14" rx="2"></rect>
+          <path d="M12 5v14"></path>
+          <path d="M2 12h20"></path>
+        </svg>
+      </button>
+      <button type="button" class="view-btn" data-view="portrait" title="Retrato (1×4)">
+        <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <rect x="5" y="2" width="14" height="20" rx="2"></rect>
+          <path d="M5 7h14"></path>
+          <path d="M5 12h14"></path>
+          <path d="M5 17h14"></path>
+        </svg>
+      </button>
+      <button type="button" class="view-btn" data-view="1" title="Aba 1">1</button>
+      <button type="button" class="view-btn" data-view="2" title="Aba 2">2</button>
+      <button type="button" class="view-btn" data-view="3" title="Aba 3">3</button>
+      <button type="button" class="view-btn" data-view="4" title="Aba 4">4</button>
     </div>
 
     <div class="group">
-      <button type="button" id="reload-all-btn">↻ Todas</button>
+      <button type="button" id="reload-all-btn" title="Recarregar todas">↻</button>
     </div>
   </header>
 
-  <main id="grid" class="grid mode-all">
+  <main id="grid" class="grid mode-landscape">
     <section class="card" data-pane="1">
-      <div class="card-head"><span>Aba 1</span><button type="button" data-reload="1">↻</button></div>
+      <div class="card-head"><span>Aba 1</span><button type="button" data-reload="1" title="Recarregar aba 1">↻</button></div>
       <div class="viewport"><img id="img-1" alt="Aba 1" draggable="false" /></div>
     </section>
     <section class="card" data-pane="2">
-      <div class="card-head"><span>Aba 2</span><button type="button" data-reload="2">↻</button></div>
+      <div class="card-head"><span>Aba 2</span><button type="button" data-reload="2" title="Recarregar aba 2">↻</button></div>
       <div class="viewport"><img id="img-2" alt="Aba 2" draggable="false" /></div>
     </section>
     <section class="card" data-pane="3">
-      <div class="card-head"><span>Aba 3</span><button type="button" data-reload="3">↻</button></div>
+      <div class="card-head"><span>Aba 3</span><button type="button" data-reload="3" title="Recarregar aba 3">↻</button></div>
       <div class="viewport"><img id="img-3" alt="Aba 3" draggable="false" /></div>
     </section>
     <section class="card" data-pane="4">
-      <div class="card-head"><span>Aba 4</span><button type="button" data-reload="4">↻</button></div>
+      <div class="card-head"><span>Aba 4</span><button type="button" data-reload="4" title="Recarregar aba 4">↻</button></div>
       <div class="viewport"><img id="img-4" alt="Aba 4" draggable="false" /></div>
     </section>
   </main>
@@ -184,12 +191,9 @@
     const grid = document.getElementById('grid');
     const viewButtons = Array.from(document.querySelectorAll('.view-btn'));
     const cards = Array.from(document.querySelectorAll('.card'));
-    const textInput = document.getElementById('text-input');
-    const sendTextBtn = document.getElementById('send-text-btn');
-    const sendEnterBtn = document.getElementById('send-enter-btn');
     const reloadAllBtn = document.getElementById('reload-all-btn');
 
-    let currentView = 'all';
+    let currentView = 'landscape';
     let activePane = 1;
     const inFlight = { 1: false, 2: false, 3: false, 4: false };
     const lastUrls = { 1: '', 2: '', 3: '', 4: '' };
@@ -197,8 +201,11 @@
     function setView(view) {
       currentView = view;
       viewButtons.forEach((b) => b.classList.toggle('active', b.dataset.view === view));
-      if (view === 'all') {
-        grid.className = 'grid mode-all';
+      if (view === 'landscape') {
+        grid.className = 'grid mode-landscape';
+        cards.forEach((c) => c.classList.remove('hidden'));
+      } else if (view === 'portrait') {
+        grid.className = 'grid mode-portrait';
         cards.forEach((c) => c.classList.remove('hidden'));
       } else {
         activePane = Number(view);
@@ -263,20 +270,9 @@
       fetch('/api/reload-all', { method: 'POST' });
     });
 
-    sendTextBtn.addEventListener('click', async () => {
-      const text = textInput.value;
-      if (!text) return;
-      await sendInput(activePane, { action: 'text', text });
-      textInput.value = '';
-    });
-
-    sendEnterBtn.addEventListener('click', () => {
-      sendInput(activePane, { action: 'key', key: 'Enter' });
-    });
-
     async function refreshPane(paneId) {
       if (inFlight[paneId]) return;
-      if (currentView !== 'all' && Number(currentView) !== paneId) return;
+      if (currentView !== 'landscape' && currentView !== 'portrait' && Number(currentView) !== paneId) return;
       inFlight[paneId] = true;
       try {
         const res = await fetch(`/api/frame/${paneId}?t=${Date.now()}`, { cache: 'no-store' });

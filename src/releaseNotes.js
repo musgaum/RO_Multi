@@ -63,6 +63,31 @@ function getLatestNotes(markdown) {
   return collected.join('\n').trim();
 }
 
+function getPreviousVersion(markdown, version) {
+  const target = normalizeVersion(version);
+  if (!markdown || !target) return '';
+
+  const lines = String(markdown).replace(/\r\n/g, '\n').split('\n');
+  const targetRegex = new RegExp(`^##\\s+\\[?v?${escapeRegExp(target)}\\]?(?:\\s|$|\\-)`, 'i');
+  const anyVersionRegex = /^##\s+\[?v?([0-9]+\.[0-9]+\.[0-9]+[^\s\]]*)\]?/i;
+
+  let foundTarget = false;
+  for (const line of lines) {
+    const trimmed = line.trim();
+    if (!foundTarget) {
+      if (targetRegex.test(trimmed)) {
+        foundTarget = true;
+      }
+      continue;
+    }
+    const match = trimmed.match(anyVersionRegex);
+    if (match && match[1]) {
+      return normalizeVersion(match[1]);
+    }
+  }
+  return '';
+}
+
 function readLocalReleaseNotes(version, changelogPath = path.join(__dirname, '..', 'CHANGELOG.md')) {
   const normalized = normalizeVersion(version);
   try {
@@ -101,7 +126,14 @@ if (require.main === module) {
     ? extractVersionNotes(markdown, versionArg) || getLatestNotes(markdown)
     : getLatestNotes(markdown);
 
-  const output = extracted || 'Atualizações e correções gerais.';
+  let output = extracted || 'Atualizações e correções gerais.';
+  if (versionArg) {
+    const prevVersion = getPreviousVersion(markdown, versionArg);
+    const currentVer = normalizeVersion(versionArg);
+    if (prevVersion && currentVer) {
+      output = `${output}\n\n**Todas as mudanças**: https://github.com/musgaum/RO_Multi/compare/v${prevVersion}...v${currentVer}`;
+    }
+  }
   if (outFile) {
     fs.writeFileSync(path.resolve(process.cwd(), outFile), `${output}\n`, 'utf8');
   } else {

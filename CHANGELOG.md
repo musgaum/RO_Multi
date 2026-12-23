@@ -2,6 +2,16 @@
 
 Todas as mudanças notáveis do **RO Multi** serão documentadas neste arquivo.
 
+## [1.0.5] - 2026-12-23
+
+### Novidades
+- **Suporte a idiomas (Português BR, Inglês e Espanhol)**: tradução completa do aplicativo e da bandeja do sistema, seletor com bandeiras nas Configurações e janela inicial de escolha de idioma na primeira abertura (Brasil, EUA e Espanha).
+- **Acesso pelo navegador mais compacto e discreto**: botões de **Paisagem (2×2)** e **Retrato (1×4)** no lugar do botão `2×2`, remoção da caixa de texto e dos botões Enviar/Enter, e barra/botões reduzidos para ocupar menos tela.
+
+### Ajustes
+- Texto atualizado para *"Ativar acesso pelo navegador"* nas Configurações.
+- Substituição de *"Full Changelog"* por *"Todas as mudanças"* nas notas de versão.
+
 ## [1.0.4] - 2026-12-23
 
 ### Novidades

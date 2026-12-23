@@ -277,6 +277,7 @@ function registerIpcHandlers() {
     const next = stateStore.saveState(partial);
     cachedShortcuts = { ...next.shortcuts };
     syncAutoReconnectTimers(next.autoReconnect);
+    updateTrayMenu(next.language);
     return next;
   });
 
@@ -573,18 +574,20 @@ function toggleWindowVisibility() {
   }
 }
 
-function createTray() {
-  if (IS_SMOKE_TEST || tray) return;
-  const iconPath = path.join(__dirname, '..', 'assets', 'icon.png');
-  const icon = nativeImage.createFromPath(iconPath);
-  tray = new Tray(icon);
-  tray.setToolTip('RO-Multi (By Musgaum)');
+function updateTrayMenu(lang) {
+  if (!tray) return;
+  const labels =
+    lang === 'en-US'
+      ? { toggle: 'Show / Hide', quit: 'Quit' }
+      : lang === 'es-ES'
+      ? { toggle: 'Mostrar / Ocultar', quit: 'Salir' }
+      : { toggle: 'Mostrar / Ocultar', quit: 'Sair' };
   tray.setContextMenu(
     Menu.buildFromTemplate([
-      { label: 'Mostrar / Ocultar', click: toggleWindowVisibility },
+      { label: labels.toggle, click: toggleWindowVisibility },
       { type: 'separator' },
       {
-        label: 'Sair',
+        label: labels.quit,
         click: () => {
           isQuitting = true;
           app.quit();
@@ -592,6 +595,15 @@ function createTray() {
       }
     ])
   );
+}
+
+function createTray() {
+  if (IS_SMOKE_TEST || tray) return;
+  const iconPath = path.join(__dirname, '..', 'assets', 'icon.png');
+  const icon = nativeImage.createFromPath(iconPath);
+  tray = new Tray(icon);
+  tray.setToolTip('RO-Multi (By Musgaum)');
+  updateTrayMenu(stateStore.loadState().language);
   tray.on('click', toggleWindowVisibility);
   tray.on('double-click', () => {
     if (!mainWindow || mainWindow.isDestroyed()) return;

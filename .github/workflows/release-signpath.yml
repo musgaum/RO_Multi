@@ -58,7 +58,7 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           body_path: release-notes.md
-          generate_release_notes: true
+          generate_release_notes: false
 
   sign-and-release:
     needs: [build, release-notes]
@@ -104,7 +104,7 @@ jobs:
         with:
           files: signed/RO-Multi-Setup.exe
           body_path: release-notes.md
-          generate_release_notes: true
+          generate_release_notes: false
 
       - name: Download unsigned installer artifact
         if: steps.check-signpath.outputs.enabled != 'true'
