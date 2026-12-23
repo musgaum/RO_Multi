@@ -2,6 +2,11 @@
 
 Todas as mudanças notáveis do **RO Multi** serão documentadas neste arquivo.
 
+## [1.0.4] - 2026-12-23
+
+### Novidades
+- **Opções de atalhos no instalador (Setup)**: durante a instalação no Windows, agora é possível escolher individualmente se deseja criar o ícone no **Menu Iniciar**, na **Área de Trabalho** e/ou **fixar na Barra de Tarefas**.
+
 ## [1.0.3] - 2026-12-23
 
 ### Novidades

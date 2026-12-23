@@ -105,3 +105,16 @@ jobs:
           files: signed/RO-Multi-Setup.exe
           body_path: release-notes.md
           generate_release_notes: true
+
+      - name: Download unsigned installer artifact
+        if: steps.check-signpath.outputs.enabled != 'true'
+        uses: actions/download-artifact@v4
+        with:
+          name: unsigned-installer
+          path: unsigned
+
+      - name: Publish unsigned installer to GitHub Release
+        if: steps.check-signpath.outputs.enabled != 'true'
+        uses: softprops/action-gh-release@v2
+        with:
+          files: unsigned/RO-Multi-Setup.exe
