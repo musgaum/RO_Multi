@@ -5,6 +5,7 @@ const openPasswordsBtn = document.getElementById('open-passwords-btn');
 const openSettingsBtn = document.getElementById('open-settings-btn');
 const togglePaneToolbarsBtn = document.getElementById('toggle-pane-toolbars-btn');
 const toggleMainBarBtn = document.getElementById('toggle-main-bar-btn');
+const toggleFullscreenBtn = document.getElementById('toggle-fullscreen-btn');
 const restoreMainBarBtn = document.getElementById('restore-main-bar-btn');
 const passwordsCountBadge = document.getElementById('passwords-count-badge');
 
@@ -15,16 +16,20 @@ const barPosButtons = Array.from(document.querySelectorAll('.bar-pos-btn'));
 const chkHidePaneToolbars = document.getElementById('chk-hide-pane-toolbars');
 const chkHideMainBar = document.getElementById('chk-hide-main-bar');
 const chkMinimizeToTray = document.getElementById('chk-minimize-to-tray');
+const shortcutsListEl = document.getElementById('shortcuts-list');
+const resetShortcutsBtn = document.getElementById('reset-shortcuts-btn');
 const chkTabletServer = document.getElementById('chk-tablet-server');
 const tabletUrlsBox = document.getElementById('tablet-urls-box');
 const appVersionLabel = document.getElementById('app-version-label');
 const checkUpdatesBtn = document.getElementById('check-updates-btn');
+const applyUpdateSettingsBtn = document.getElementById('apply-update-settings-btn');
 const updateStatusText = document.getElementById('update-status-text');
 const updateBanner = document.getElementById('update-banner');
 const updateBannerText = document.getElementById('update-banner-text');
 const updateBannerClose = document.getElementById('update-banner-close');
 const updateBannerLater = document.getElementById('update-banner-later');
 const updateBannerOpen = document.getElementById('update-banner-open');
+const updateBannerApply = document.getElementById('update-banner-apply');
 const resetDefaultUrlsBtn = document.getElementById('reset-default-urls-btn');
 const autoCharControls = [1, 2, 3, 4].map((n) => ({
   paneId: n,
@@ -79,6 +84,17 @@ let pendingBannerData = null;
 let pendingUpdateUrl = 'https://github.com/musgaum/RO_Multi';
 let cachedPasswords = [];
 let revealedIds = new Set();
+let recordingAction = null;
+
+const SHORTCUT_ITEMS = [
+  { action: 'togglePaneToolbars', label: 'Ocultar/mostrar barras das abas' },
+  { action: 'toggleMainBar', label: 'Ocultar/mostrar barra principal' },
+  { action: 'reloadAll', label: 'Recarregar todas as abas' },
+  { action: 'layoutGrid', label: 'Layout Paisagem (2×2)' },
+  { action: 'layoutCols', label: 'Layout Retrato (4×1)' },
+  { action: 'openPasswords', label: 'Abrir Gerenciador de Senhas' },
+  { action: 'openSettings', label: 'Abrir Configurações' }
+];
 
 function normalizeUrlInput(raw) {
   const value = String(raw || '').trim();
@@ -139,6 +155,118 @@ function togglePaneToolbars() {
 function toggleMainBar() {
   applyUiVisibility(appState.hidePaneToolbars, !appState.hideMainBar);
   window.api.state.save({ hideMainBar: appState.hideMainBar });
+}
+
+function updateBarTooltips() {
+  const s = appState.shortcuts || {};
+  const fmt = (base, key) => (key ? `${base} (${key})` : base);
+  reloadAllBtn.title = fmt('Recarregar todas as 4 abas', s.reloadAll);
+  openPasswordsBtn.title = fmt('Gerenciar Senhas', s.openPasswords);
+  togglePaneToolbarsBtn.title = fmt('Ocultar/mostrar barras de navegação das abas', s.togglePaneToolbars);
+  toggleMainBarBtn.title = fmt('Ocultar barra principal', s.toggleMainBar);
+  openSettingsBtn.title = fmt('Configurações', s.openSettings);
+  const gridBtn = layoutButtons.find((b) => b.dataset.layout === 'grid-2x2');
+  const colsBtn = layoutButtons.find((b) => b.dataset.layout === 'cols-4');
+  if (gridBtn) gridBtn.title = fmt('Paisagem (2×2)', s.layoutGrid);
+  if (colsBtn) colsBtn.title = fmt('Retrato (4×1)', s.layoutCols);
+}
+
+function renderShortcutsEditor() {
+  if (!shortcutsListEl) return;
+  const s = appState.shortcuts || {};
+  shortcutsListEl.innerHTML = '';
+
+  SHORTCUT_ITEMS.forEach(({ action, label }) => {
+    const row = document.createElement('div');
+    row.className = 'shortcut-row';
+
+    const lbl = document.createElement('span');
+    lbl.className = 'shortcut-label';
+    lbl.textContent = label;
+
+    const controls = document.createElement('div');
+    controls.className = 'shortcut-controls';
+
+    const captureBtn = document.createElement('button');
+    captureBtn.type = 'button';
+    captureBtn.className = 'shortcut-capture-btn';
+    const isRec = recordingAction === action;
+    if (isRec) {
+      captureBtn.classList.add('recording');
+      captureBtn.textContent = 'Pressione tecla...';
+    } else {
+      captureBtn.textContent = s[action] || '(desativado)';
+    }
+    captureBtn.addEventListener('click', () => {
+      recordingAction = recordingAction === action ? null : action;
+      renderShortcutsEditor();
+    });
+
+    const clearBtn = document.createElement('button');
+    clearBtn.type = 'button';
+    clearBtn.className = 'shortcut-clear-btn';
+    clearBtn.title = 'Desativar atalho';
+    clearBtn.textContent = '✕';
+    clearBtn.addEventListener('click', async () => {
+      recordingAction = null;
+      appState.shortcuts = { ...appState.shortcuts, [action]: '' };
+      await window.api.state.save({ shortcuts: appState.shortcuts });
+      updateBarTooltips();
+      renderShortcutsEditor();
+    });
+
+    controls.append(captureBtn, clearBtn);
+    row.append(lbl, controls);
+    shortcutsListEl.appendChild(row);
+  });
+}
+
+function formatKeyboardEventCombo(e) {
+  const upper = String(e.key || '').toUpperCase();
+  if (['CONTROL', 'SHIFT', 'ALT', 'META', 'OS'].includes(upper)) return '';
+  const parts = [];
+  if (e.ctrlKey) parts.push('Ctrl');
+  if (e.altKey) parts.push('Alt');
+  if (e.shiftKey) parts.push('Shift');
+  const keyLabel = e.key === ' ' ? 'Space' : e.key.length === 1 ? upper : e.key;
+  parts.push(keyLabel);
+  return parts.join('+');
+}
+
+function handleShortcutAction(action) {
+  if (recordingAction) return;
+  switch (action) {
+    case 'togglePaneToolbars':
+      togglePaneToolbars();
+      break;
+    case 'toggleMainBar':
+      toggleMainBar();
+      break;
+    case 'reloadAll':
+      window.api.pane.reloadAll();
+      break;
+    case 'layoutGrid':
+      applyLayout('grid-2x2');
+      window.api.state.save({ layout: 'grid-2x2' });
+      break;
+    case 'layoutCols':
+      applyLayout('cols-4');
+      window.api.state.save({ layout: 'cols-4' });
+      break;
+    case 'openPasswords':
+      if (passwordsModal.classList.contains('hidden')) openPasswordsModal();
+      else closePasswordsModal();
+      break;
+    case 'openSettings':
+      if (settingsModal.classList.contains('hidden')) {
+        settingsModal.classList.remove('hidden');
+      } else {
+        settingsModal.classList.add('hidden');
+      }
+      break;
+    default:
+      break;
+  }
 }
 
 async function refreshPasswordsCache() {
@@ -535,17 +663,38 @@ chkTabletServer.addEventListener('change', async () => {
   renderTabletStatus(status);
 });
 
+async function runLiveUpdate(btnEl, statusEl) {
+  const originalText = btnEl.textContent;
+  btnEl.disabled = true;
+  btnEl.textContent = 'Atualizando...';
+  if (statusEl) statusEl.textContent = 'Baixando arquivos do GitHub...';
+  const res = await window.api.app.applyUpdate();
+  if (!res || !res.ok) {
+    btnEl.disabled = false;
+    btnEl.textContent = originalText;
+    const msg = res?.error || 'Falha ao atualizar.';
+    if (statusEl) statusEl.textContent = `Erro: ${msg}`;
+    updateBannerText.textContent = `Erro ao atualizar: ${msg}`;
+  }
+}
+
 checkUpdatesBtn.addEventListener('click', async () => {
   updateStatusText.textContent = 'Verificando...';
+  applyUpdateSettingsBtn.classList.add('hidden');
   const res = await window.api.app.checkUpdates();
   if (res.error) {
     updateStatusText.textContent = `Erro: ${res.error}`;
   } else if (res.hasUpdate) {
     updateStatusText.textContent = `Nova versão v${res.latestVersion} disponível!`;
+    applyUpdateSettingsBtn.classList.remove('hidden');
     showUpdateBanner(res);
   } else {
     updateStatusText.textContent = `Você já está na versão mais recente (v${res.currentVersion}).`;
   }
+});
+
+applyUpdateSettingsBtn.addEventListener('click', () => {
+  runLiveUpdate(applyUpdateSettingsBtn, updateStatusText);
 });
 
 updateBannerClose.addEventListener('click', hideUpdateBanner);
@@ -554,17 +703,60 @@ updateBannerOpen.addEventListener('click', () => {
   window.api.app.openExternal(pendingUpdateUrl);
   hideUpdateBanner();
 });
+updateBannerApply.addEventListener('click', () => {
+  runLiveUpdate(updateBannerApply, updateStatusText);
+});
 
 openSettingsBtn.addEventListener('click', async () => {
   settingsModal.classList.remove('hidden');
+  renderShortcutsEditor();
   const status = await window.api.tablet.getStatus();
   renderTabletStatus(status);
 });
 closeSettingsBtn.addEventListener('click', () => {
+  recordingAction = null;
   settingsModal.classList.add('hidden');
 });
 settingsModal.addEventListener('click', (e) => {
-  if (e.target === settingsModal) settingsModal.classList.add('hidden');
+  if (e.target === settingsModal) {
+    recordingAction = null;
+    settingsModal.classList.add('hidden');
+  }
+});
+
+resetShortcutsBtn.addEventListener('click', async () => {
+  recordingAction = null;
+  const defaults = await window.api.app.getDefaultShortcuts();
+  appState.shortcuts = { ...defaults };
+  await window.api.state.save({ shortcuts: appState.shortcuts });
+  updateBarTooltips();
+  renderShortcutsEditor();
+});
+
+window.addEventListener(
+  'keydown',
+  async (e) => {
+    if (!recordingAction) return;
+    e.preventDefault();
+    e.stopPropagation();
+    if (e.key === 'Escape') {
+      recordingAction = null;
+      renderShortcutsEditor();
+      return;
+    }
+    const combo = formatKeyboardEventCombo(e);
+    if (!combo) return;
+    appState.shortcuts = { ...appState.shortcuts, [recordingAction]: combo };
+    recordingAction = null;
+    await window.api.state.save({ shortcuts: appState.shortcuts });
+    updateBarTooltips();
+    renderShortcutsEditor();
+  },
+  true
+);
+
+toggleFullscreenBtn.addEventListener('click', () => {
+  window.api.app.toggleFullscreen();
 });
 
 barPosButtons.forEach((btn) => {
@@ -689,7 +881,13 @@ async function init() {
 
   window.api.ui.onTogglePaneToolbars(togglePaneToolbars);
   window.api.ui.onToggleMainBar(toggleMainBar);
+  window.api.ui.onShortcutAction(handleShortcutAction);
+  window.api.ui.onFullscreenChanged((isFs) => {
+    toggleFullscreenBtn.classList.toggle('active', Boolean(isFs));
+  });
   window.api.app.onUpdateAvailable(showUpdateBanner);
+  updateBarTooltips();
+  renderShortcutsEditor();
 
   const [version, tabletStatus] = await Promise.all([
     window.api.app.getVersion(),

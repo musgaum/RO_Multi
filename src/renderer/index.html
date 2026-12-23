@@ -58,6 +58,15 @@
         </svg>
         <span class="btn-text">Ocultar</span>
       </button>
+      <button type="button" id="toggle-fullscreen-btn" class="action-btn" title="Tela cheia (F11)">
+        <svg class="btn-icon" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M8 3H5a2 2 0 0 0-2 2v3"></path>
+          <path d="M21 8V5a2 2 0 0 0-2-2h-3"></path>
+          <path d="M3 16v3a2 2 0 0 0 2 2h3"></path>
+          <path d="M16 21h3a2 2 0 0 0 2-2v-3"></path>
+        </svg>
+        <span class="btn-text">Tela cheia</span>
+      </button>
       <button type="button" id="open-settings-btn" class="action-btn" title="Configurações">
         <svg class="btn-icon" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <circle cx="12" cy="12" r="3"></circle>
@@ -81,7 +90,8 @@
     <div id="update-banner-text" class="save-banner-origin"></div>
     <div class="save-banner-actions">
       <button type="button" id="update-banner-later" class="action-btn">Depois</button>
-      <button type="button" id="update-banner-open" class="primary-btn">Abrir no GitHub</button>
+      <button type="button" id="update-banner-open" class="action-btn">GitHub</button>
+      <button type="button" id="update-banner-apply" class="primary-btn">Atualizar agora</button>
     </div>
   </aside>
 
@@ -198,6 +208,15 @@
         </section>
 
         <section class="settings-section">
+          <h3>Atalhos de teclado</h3>
+          <p class="settings-desc">Clique em um atalho e pressione a nova combinação. Tela cheia é sempre <code>F11</code>.</p>
+          <div id="shortcuts-list" class="shortcuts-list"></div>
+          <div style="margin-top: 8px;">
+            <button type="button" id="reset-shortcuts-btn" class="action-btn">Restaurar padrões</button>
+          </div>
+        </section>
+
+        <section class="settings-section">
           <h3>Bandeja do sistema</h3>
           <p class="settings-desc">Mantém todas as 4 abas ativas em segundo plano mesmo com a janela oculta. Para encerrar, clique com o botão direito no ícone da bandeja e escolha <strong>Sair</strong>.</p>
           <div class="settings-toggles">
@@ -252,6 +271,7 @@
           <p class="settings-desc">Versão atual: <code id="app-version-label">v1.0.0</code> · Checagem automática a cada 30 min.</p>
           <div class="update-check-row">
             <button type="button" id="check-updates-btn" class="action-btn">Verificar agora</button>
+            <button type="button" id="apply-update-settings-btn" class="primary-btn hidden">Atualizar agora</button>
             <span id="update-status-text" class="settings-desc" style="margin:0;"></span>
           </div>
         </section>

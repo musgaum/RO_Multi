@@ -821,3 +821,66 @@ body.bar-right .restore-bar-btn {
   gap: 10px;
   flex-wrap: wrap;
 }
+
+.shortcuts-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.shortcut-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.shortcut-label {
+  font-size: 13px;
+  color: var(--text);
+}
+
+.shortcut-controls {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.shortcut-capture-btn {
+  min-width: 120px;
+  height: 28px;
+  padding: 0 10px;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  background: var(--bg);
+  color: var(--text);
+  font-size: 12px;
+  cursor: pointer;
+  text-align: center;
+}
+
+.shortcut-capture-btn:hover {
+  border-color: var(--accent);
+}
+
+.shortcut-capture-btn.recording {
+  border-color: var(--accent);
+  background: rgba(59, 130, 246, 0.2);
+  color: #93c5fd;
+}
+
+.shortcut-clear-btn {
+  height: 28px;
+  padding: 0 8px;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+  color: var(--muted);
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.shortcut-clear-btn:hover {
+  color: var(--text);
+  border-color: var(--danger);
+}

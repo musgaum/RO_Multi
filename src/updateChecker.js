@@ -1,9 +1,13 @@
+const fs = require('fs');
 const https = require('https');
+const path = require('path');
 
 const GITHUB_OWNER = 'musgaum';
 const GITHUB_REPO = 'RO_Multi';
 const RELEASES_API_URL = `https://api.github.com/repos/${GITHUB_OWNER}/${GITHUB_REPO}/releases/latest`;
 const RAW_PACKAGE_URL = `https://raw.githubusercontent.com/${GITHUB_OWNER}/${GITHUB_REPO}/main/package.json`;
+const TREE_API_URL = `https://api.github.com/repos/${GITHUB_OWNER}/${GITHUB_REPO}/git/trees/main?recursive=1`;
+const RAW_BASE_URL = `https://raw.githubusercontent.com/${GITHUB_OWNER}/${GITHUB_REPO}/main`;
 const REPO_HTML_URL = `https://github.com/${GITHUB_OWNER}/${GITHUB_REPO}`;
 
 function parseVersion(ver) {
@@ -132,8 +136,117 @@ function startPeriodicUpdateCheck({
   };
 }
 
+function fetchBuffer(url, timeoutMs = 15000, redirectsLeft = 3) {
+  return new Promise((resolve, reject) => {
+    const req = https.get(
+      url,
+      { headers: { 'User-Agent': 'RO-Multi' } },
+      (res) => {
+        if (
+          res.statusCode &&
+          [301, 302, 307, 308].includes(res.statusCode) &&
+          res.headers.location &&
+          redirectsLeft > 0
+        ) {
+          res.resume();
+          fetchBuffer(res.headers.location, timeoutMs, redirectsLeft - 1)
+            .then(resolve)
+            .catch(reject);
+          return;
+        }
+        const chunks = [];
+        res.on('data', (c) => chunks.push(c));
+        res.on('end', () => {
+          if (res.statusCode && res.statusCode >= 200 && res.statusCode < 300) {
+            resolve(Buffer.concat(chunks));
+          } else {
+            reject(new Error(`HTTP ${res.statusCode} for ${url}`));
+          }
+        });
+      }
+    );
+    req.setTimeout(timeoutMs, () => {
+      req.destroy(new Error(`Timeout downloading ${url}`));
+    });
+    req.on('error', reject);
+  });
+}
+
+async function downloadAndApplyLiveUpdate(userDataDir) {
+  const treeRes = await fetchJson(TREE_API_URL, 15000);
+  if (treeRes.status !== 200 || !Array.isArray(treeRes.data?.tree)) {
+    throw new Error('Não foi possível listar os arquivos da atualização no GitHub.');
+  }
+
+  const filesToDownload = treeRes.data.tree.filter(
+    (item) =>
+      item.type === 'blob' &&
+      (item.path === 'package.json' ||
+        item.path.startsWith('src/') ||
+        item.path.startsWith('assets/'))
+  );
+
+  if (filesToDownload.length === 0) {
+    throw new Error('Nenhum arquivo de atualização encontrado no repositório.');
+  }
+
+  const liveRoot = path.join(userDataDir, 'live-update');
+  const stagingDir = path.join(liveRoot, `staging-${Date.now()}`);
+  const currentDir = path.join(liveRoot, 'current');
+  const prevDir = path.join(liveRoot, 'prev');
+
+  fs.mkdirSync(stagingDir, { recursive: true });
+
+  try {
+    for (const item of filesToDownload) {
+      const encodedPath = item.path
+        .split('/')
+        .map((seg) => encodeURIComponent(seg))
+        .join('/');
+      const buf = await fetchBuffer(`${RAW_BASE_URL}/${encodedPath}`);
+      const destPath = path.join(stagingDir, ...item.path.split('/'));
+      fs.mkdirSync(path.dirname(destPath), { recursive: true });
+      fs.writeFileSync(destPath, buf);
+    }
+
+    const stagingPkgPath = path.join(stagingDir, 'package.json');
+    const stagingMainPath = path.join(stagingDir, 'src', 'main.js');
+    if (!fs.existsSync(stagingPkgPath) || !fs.existsSync(stagingMainPath)) {
+      throw new Error('Pacote de atualização incompleto.');
+    }
+
+    const pkg = JSON.parse(fs.readFileSync(stagingPkgPath, 'utf8'));
+    if (!pkg?.version) {
+      throw new Error('package.json da atualização sem versão.');
+    }
+
+    if (fs.existsSync(prevDir)) {
+      fs.rmSync(prevDir, { recursive: true, force: true });
+    }
+    if (fs.existsSync(currentDir)) {
+      fs.renameSync(currentDir, prevDir);
+    }
+    fs.renameSync(stagingDir, currentDir);
+    if (fs.existsSync(prevDir)) {
+      fs.rmSync(prevDir, { recursive: true, force: true });
+    }
+
+    return { ok: true, version: String(pkg.version).replace(/^v/i, '') };
+  } catch (err) {
+    try {
+      if (fs.existsSync(stagingDir)) {
+        fs.rmSync(stagingDir, { recursive: true, force: true });
+      }
+    } catch {
+      // ignore cleanup errors
+    }
+    throw err;
+  }
+}
+
 module.exports = {
   compareVersions,
   checkForUpdates,
-  startPeriodicUpdateCheck
+  startPeriodicUpdateCheck,
+  downloadAndApplyLiveUpdate
 };

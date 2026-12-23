@@ -4,6 +4,16 @@ const { app } = require('electron');
 
 const DEFAULT_URL = 'https://play.roclassicidle.com.br/';
 
+const DEFAULT_SHORTCUTS = {
+  togglePaneToolbars: 'Ctrl+Shift+B',
+  toggleMainBar: 'Ctrl+Shift+H',
+  reloadAll: 'Ctrl+Shift+R',
+  layoutGrid: 'Ctrl+Shift+1',
+  layoutCols: 'Ctrl+Shift+2',
+  openPasswords: 'Ctrl+Shift+P',
+  openSettings: 'Ctrl+Shift+S'
+};
+
 const DEFAULT_STATE = {
   layout: 'grid-2x2',
   barPosition: 'top',
@@ -18,7 +28,8 @@ const DEFAULT_STATE = {
     { enabled: false, name: '' },
     { enabled: false, name: '' },
     { enabled: false, name: '' }
-  ]
+  ],
+  shortcuts: { ...DEFAULT_SHORTCUTS }
 };
 
 const VALID_LAYOUTS = new Set(['grid-2x2', 'cols-4', 'rows-2']);
@@ -56,6 +67,11 @@ function normalizeState(raw) {
         name: String(c?.name || '').trim()
       }))
     : DEFAULT_STATE.autoCharacters.map((c) => ({ ...c }));
+  const rawShortcuts = raw?.shortcuts && typeof raw.shortcuts === 'object' ? raw.shortcuts : {};
+  const shortcuts = {};
+  for (const [action, def] of Object.entries(DEFAULT_SHORTCUTS)) {
+    shortcuts[action] = typeof rawShortcuts[action] === 'string' ? rawShortcuts[action].trim() : def;
+  }
   return {
     layout,
     barPosition,
@@ -65,7 +81,8 @@ function normalizeState(raw) {
     tabletServerEnabled,
     tabletServerPort,
     urls,
-    autoCharacters
+    autoCharacters,
+    shortcuts
   };
 }
 
@@ -98,6 +115,7 @@ function saveState(partialState) {
 }
 
 module.exports = {
+  DEFAULT_SHORTCUTS,
   loadState,
   saveState
 };

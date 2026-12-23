@@ -48,6 +48,7 @@ let tray = null;
 let isQuitting = false;
 let stopUpdateChecker = null;
 let tabletServer = null;
+let cachedShortcuts = { ...stateStore.DEFAULT_SHORTCUTS };
 
 const sessionToPaneId = new Map();
 const paneWebContents = new Map();
@@ -201,6 +202,10 @@ async function runEndToEndAutofillSmokeTest() {
   }
 }
 
+function getAppVersion() {
+  return global.__RO_MULTI_VERSION__ || app.getVersion();
+}
+
 function registerIpcHandlers() {
   ipcMain.on('app:is-smoke-test', (event) => {
     event.returnValue = IS_SMOKE_TEST;
@@ -211,7 +216,11 @@ function registerIpcHandlers() {
   });
 
   ipcMain.handle('state:load', () => stateStore.loadState());
-  ipcMain.handle('state:save', (_, partial) => stateStore.saveState(partial));
+  ipcMain.handle('state:save', (_, partial) => {
+    const next = stateStore.saveState(partial);
+    cachedShortcuts = { ...next.shortcuts };
+    return next;
+  });
 
   ipcMain.handle('passwords:list', () => passwordStore.listPasswords());
   ipcMain.handle('passwords:find-by-origin', (_, origin, paneId) =>
@@ -299,8 +308,30 @@ function registerIpcHandlers() {
     return results;
   });
 
-  ipcMain.handle('app:get-version', () => app.getVersion());
-  ipcMain.handle('app:check-updates', () => updateChecker.checkForUpdates(app.getVersion()));
+  ipcMain.handle('app:get-version', () => getAppVersion());
+  ipcMain.handle('app:get-default-shortcuts', () => stateStore.DEFAULT_SHORTCUTS);
+  ipcMain.handle('app:toggle-fullscreen', () => {
+    if (!mainWindow || mainWindow.isDestroyed()) return false;
+    const next = !mainWindow.isFullScreen();
+    mainWindow.setFullScreen(next);
+    return next;
+  });
+  ipcMain.handle('app:check-updates', () => updateChecker.checkForUpdates(getAppVersion()));
+  ipcMain.handle('app:apply-update', async () => {
+    try {
+      const res = await updateChecker.downloadAndApplyLiveUpdate(app.getPath('userData'));
+      if (res.ok) {
+        setTimeout(() => {
+          isQuitting = true;
+          app.relaunch();
+          app.exit(0);
+        }, 400);
+      }
+      return res;
+    } catch (err) {
+      return { ok: false, error: err.message };
+    }
+  });
   ipcMain.handle('app:open-external', async (_, targetUrl) => {
     if (typeof targetUrl === 'string' && /^https:\/\//i.test(targetUrl)) {
       await shell.openExternal(targetUrl);
@@ -324,19 +355,41 @@ function registerIpcHandlers() {
   });
 }
 
+const MODIFIER_KEYS = new Set(['CONTROL', 'SHIFT', 'ALT', 'META', 'OS']);
+
+function formatInputAccelerator(input) {
+  const rawKey = String(input.key || '');
+  const upperKey = rawKey.toUpperCase();
+  if (!upperKey || MODIFIER_KEYS.has(upperKey)) return '';
+  const parts = [];
+  if (input.control) parts.push('Ctrl');
+  if (input.alt) parts.push('Alt');
+  if (input.shift) parts.push('Shift');
+  const keyLabel = rawKey === ' ' ? 'Space' : rawKey.length === 1 ? upperKey : rawKey;
+  parts.push(keyLabel);
+  return parts.join('+');
+}
+
 function attachShortcutListener(contents) {
   contents.on('before-input-event', (event, input) => {
-    if (input.type !== 'keyDown' || !input.control || !input.shift) return;
-    const key = String(input.key || '').toUpperCase();
-    if (key === 'B') {
+    if (input.type !== 'keyDown') return;
+    if (!mainWindow || mainWindow.isDestroyed()) return;
+
+    const rawUpper = String(input.key || '').toUpperCase();
+    if (rawUpper === 'F11' && !input.control && !input.alt && !input.shift && !input.meta) {
       event.preventDefault();
-      if (mainWindow && !mainWindow.isDestroyed()) {
-        mainWindow.webContents.send('ui:toggle-pane-toolbars');
-      }
-    } else if (key === 'H') {
-      event.preventDefault();
-      if (mainWindow && !mainWindow.isDestroyed()) {
-        mainWindow.webContents.send('ui:toggle-main-bar');
+      mainWindow.setFullScreen(!mainWindow.isFullScreen());
+      return;
+    }
+
+    const combo = formatInputAccelerator(input);
+    if (!combo) return;
+
+    for (const [action, shortcut] of Object.entries(cachedShortcuts)) {
+      if (shortcut && shortcut.toLowerCase() === combo.toLowerCase()) {
+        event.preventDefault();
+        mainWindow.webContents.send('ui:shortcut-action', action);
+        return;
       }
     }
   });
@@ -374,6 +427,18 @@ function createMainWindow() {
     if (!isQuitting && !IS_SMOKE_TEST && stateStore.loadState().minimizeToTrayOnClose) {
       event.preventDefault();
       mainWindow.hide();
+    }
+  });
+
+  mainWindow.on('enter-full-screen', () => {
+    if (mainWindow && !mainWindow.isDestroyed()) {
+      mainWindow.webContents.send('ui:fullscreen-changed', true);
+    }
+  });
+
+  mainWindow.on('leave-full-screen', () => {
+    if (mainWindow && !mainWindow.isDestroyed()) {
+      mainWindow.webContents.send('ui:fullscreen-changed', false);
     }
   });
 
@@ -420,6 +485,7 @@ function createTray() {
 }
 
 app.whenReady().then(() => {
+  cachedShortcuts = { ...stateStore.loadState().shortcuts };
   powerBlockerId = powerSaveBlocker.start('prevent-app-suspension');
   registerPaneSessions();
 
@@ -487,7 +553,7 @@ app.whenReady().then(() => {
     }
 
     stopUpdateChecker = updateChecker.startPeriodicUpdateCheck({
-      currentVersion: app.getVersion(),
+      currentVersion: getAppVersion(),
       intervalMs: 30 * 60 * 1000,
       onUpdateAvailable: (info) => {
         if (mainWindow && !mainWindow.isDestroyed()) {
