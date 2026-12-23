@@ -69,6 +69,7 @@ contextBridge.exposeInMainWorld('api', {
     toggleFullscreen: () => ipcRenderer.invoke('app:toggle-fullscreen'),
     checkUpdates: () => ipcRenderer.invoke('app:check-updates'),
     applyUpdate: () => ipcRenderer.invoke('app:apply-update'),
+    relaunch: () => ipcRenderer.invoke('app:relaunch'),
     openExternal: (url) => ipcRenderer.invoke('app:open-external', url),
     onUpdateAvailable: (callback) => {
       const listener = (_, info) => callback(info);

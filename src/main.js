@@ -373,18 +373,16 @@ function registerIpcHandlers() {
   ipcMain.handle('app:check-updates', () => updateChecker.checkForUpdates(getAppVersion()));
   ipcMain.handle('app:apply-update', async () => {
     try {
-      const res = await updateChecker.downloadAndApplyLiveUpdate(app.getPath('userData'));
-      if (res.ok) {
-        setTimeout(() => {
-          isQuitting = true;
-          app.relaunch();
-          app.exit(0);
-        }, 400);
-      }
-      return res;
+      return await updateChecker.downloadAndApplyLiveUpdate(app.getPath('userData'));
     } catch (err) {
       return { ok: false, error: err.message };
     }
+  });
+  ipcMain.handle('app:relaunch', () => {
+    isQuitting = true;
+    app.relaunch();
+    app.exit(0);
+    return true;
   });
   ipcMain.handle('app:open-external', async (_, targetUrl) => {
     if (typeof targetUrl === 'string' && /^https:\/\//i.test(targetUrl)) {

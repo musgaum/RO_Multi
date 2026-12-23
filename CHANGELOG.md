@@ -2,6 +2,11 @@
 
 Todas as mudanças notáveis do **RO Multi** serão documentadas neste arquivo.
 
+## [1.0.6] - 2026-12-23
+
+### Novidades
+- **Confirmação de reinício após atualização**: ao baixar uma atualização, o aplicativo agora pergunta se deseja reiniciar imediatamente, exibindo uma contagem regressiva de **30 segundos** no botão **Sim** (reiniciando automaticamente ao zerar). Caso recuse, a pergunta volta a aparecer a cada **1 hora**.
+
 ## [1.0.5] - 2026-12-23
 
 ### Novidades

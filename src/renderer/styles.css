@@ -1180,3 +1180,7 @@ body.bar-right .restore-bar-btn {
   height: 32px;
   border-radius: 4px;
 }
+
+#restart-modal {
+  z-index: 1150;
+}

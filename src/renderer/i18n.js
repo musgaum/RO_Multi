@@ -144,7 +144,13 @@
       donationMessage: 'Considere fazer uma doação, Qualquer valor é bem vindo e me incentiva a continuar! 😊',
       pixCopyLabel: 'Pix Copia-e-cola:',
       pixCopyTitle: 'Clique para copiar o código PIX',
-      pixCopiedBubble: 'Código PIX copiado'
+      pixCopiedBubble: 'Código PIX copiado',
+
+      restartModalTitle: 'Atualização pronta',
+      restartModalMessage: 'A versão v{version} foi baixada. Deseja reiniciar agora para aplicar?',
+      restartNoLater: 'Não (lembrar em 1 hora)',
+      restartYesCountdown: 'Sim ({seconds}s)',
+      updateDownloadedStatus: 'Atualização v{version} pronta. Reinicie para aplicar.'
     },
 
     'en-US': {
@@ -289,7 +295,13 @@
       donationMessage: 'Considere fazer uma doação, Qualquer valor é bem vindo e me incentiva a continuar! 😊',
       pixCopyLabel: 'Pix Copy & Paste:',
       pixCopyTitle: 'Click to copy the PIX code',
-      pixCopiedBubble: 'PIX code copied'
+      pixCopiedBubble: 'PIX code copied',
+
+      restartModalTitle: 'Update ready',
+      restartModalMessage: 'Version v{version} has been downloaded. Do you want to restart now to apply it?',
+      restartNoLater: 'No (remind in 1 hour)',
+      restartYesCountdown: 'Yes ({seconds}s)',
+      updateDownloadedStatus: 'Update v{version} ready. Restart to apply.'
     },
 
     'es-ES': {
@@ -434,7 +446,13 @@
       donationMessage: 'Considere fazer uma doação, Qualquer valor é bem vindo e me incentiva a continuar! 😊',
       pixCopyLabel: 'Pix Copia y pega:',
       pixCopyTitle: 'Haz clic para copiar el código PIX',
-      pixCopiedBubble: 'Código PIX copiado'
+      pixCopiedBubble: 'Código PIX copiado',
+
+      restartModalTitle: 'Actualización lista',
+      restartModalMessage: 'La versión v{version} se ha descargado. ¿Deseas reiniciar ahora para aplicarla?',
+      restartNoLater: 'No (recordar en 1 hora)',
+      restartYesCountdown: 'Sí ({seconds}s)',
+      updateDownloadedStatus: 'Actualización v{version} lista. Reinicia para aplicar.'
     }
   };
 

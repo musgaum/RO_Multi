@@ -43,6 +43,11 @@ const pixCopiedBubble = document.getElementById('pix-copied-bubble');
 const languageModal = document.getElementById('language-modal');
 const langChoiceButtons = Array.from(document.querySelectorAll('.lang-choice-btn'));
 const langOptionButtons = Array.from(document.querySelectorAll('.lang-option-btn'));
+const restartModal = document.getElementById('restart-modal');
+const restartModalMessage = document.getElementById('restart-modal-message');
+const closeRestartModalBtn = document.getElementById('close-restart-modal-btn');
+const restartNoBtn = document.getElementById('restart-no-btn');
+const restartYesBtn = document.getElementById('restart-yes-btn');
 const updateBanner = document.getElementById('update-banner');
 const updateBannerText = document.getElementById('update-banner-text');
 const updateBannerClose = document.getElementById('update-banner-close');
@@ -125,6 +130,12 @@ let pendingShortcutConflict = null;
 let pixCopiedTimer = null;
 let currentLanguage = 'pt-BR';
 let startupModalQueue = [];
+let pendingRestartVersion = '';
+let restartCountdownTimer = null;
+let restartReminderTimer = null;
+let restartSecondsLeft = 30;
+const RESTART_COUNTDOWN_SECONDS = 30;
+const RESTART_REMINDER_MS = 60 * 60 * 1000;
 
 function tr(key, params = {}) {
   return window.I18N ? window.I18N.t(currentLanguage, key, params) : key;
@@ -957,13 +968,76 @@ async function runLiveUpdate(btnEl, statusEl) {
   btnEl.textContent = tr('updating');
   if (statusEl) statusEl.textContent = tr('downloadingUpdate');
   const res = await window.api.app.applyUpdate();
+  btnEl.disabled = false;
+  btnEl.textContent = originalText;
   if (!res || !res.ok) {
-    btnEl.disabled = false;
-    btnEl.textContent = originalText;
     const msg = res?.error || tr('updateFailed');
     if (statusEl) statusEl.textContent = tr('genericError', { msg });
     updateBannerText.textContent = tr('updateError', { msg });
+    return;
   }
+  hideUpdateBanner();
+  applyUpdateSettingsBtn.classList.add('hidden');
+  if (statusEl) {
+    statusEl.textContent = tr('updateDownloadedStatus', { version: res.version || '' });
+  }
+  openRestartModal(res.version || '');
+}
+
+function clearRestartCountdown() {
+  if (restartCountdownTimer) {
+    clearInterval(restartCountdownTimer);
+    restartCountdownTimer = null;
+  }
+}
+
+function triggerAppRestart() {
+  clearRestartCountdown();
+  if (restartReminderTimer) {
+    clearTimeout(restartReminderTimer);
+    restartReminderTimer = null;
+  }
+  restartYesBtn.disabled = true;
+  window.api.app.relaunch();
+}
+
+function openRestartModal(version) {
+  clearRestartCountdown();
+  if (restartReminderTimer) {
+    clearTimeout(restartReminderTimer);
+    restartReminderTimer = null;
+  }
+  if (version) {
+    pendingRestartVersion = String(version).replace(/^v/i, '');
+  }
+  restartModalMessage.textContent = tr('restartModalMessage', {
+    version: pendingRestartVersion
+  });
+  restartSecondsLeft = RESTART_COUNTDOWN_SECONDS;
+  restartYesBtn.disabled = false;
+  restartYesBtn.textContent = tr('restartYesCountdown', { seconds: restartSecondsLeft });
+  restartModal.classList.remove('hidden');
+
+  restartCountdownTimer = setInterval(() => {
+    restartSecondsLeft -= 1;
+    if (restartSecondsLeft <= 0) {
+      triggerAppRestart();
+      return;
+    }
+    restartYesBtn.textContent = tr('restartYesCountdown', { seconds: restartSecondsLeft });
+  }, 1000);
+}
+
+function deferRestartModal() {
+  clearRestartCountdown();
+  restartModal.classList.add('hidden');
+  if (restartReminderTimer) {
+    clearTimeout(restartReminderTimer);
+  }
+  restartReminderTimer = setTimeout(() => {
+    restartReminderTimer = null;
+    openRestartModal(pendingRestartVersion);
+  }, RESTART_REMINDER_MS);
 }
 
 checkUpdatesBtn.addEventListener('click', async () => {
@@ -1069,6 +1143,12 @@ langChoiceButtons.forEach((btn) => {
 });
 
 closeDonationBtn.addEventListener('click', closeDonationModal);
+restartYesBtn.addEventListener('click', triggerAppRestart);
+restartNoBtn.addEventListener('click', deferRestartModal);
+closeRestartModalBtn.addEventListener('click', deferRestartModal);
+restartModal.addEventListener('click', (e) => {
+  if (e.target === restartModal) deferRestartModal();
+});
 donationOkBtn.addEventListener('click', closeDonationModal);
 donationModal.addEventListener('click', (e) => {
   if (e.target === donationModal) closeDonationModal();
@@ -1089,6 +1169,11 @@ window.addEventListener(
         if (!shortcutConflictModal.classList.contains('hidden')) {
           e.preventDefault();
           closeShortcutConflictModal();
+          return;
+        }
+        if (!restartModal.classList.contains('hidden')) {
+          e.preventDefault();
+          deferRestartModal();
           return;
         }
         if (!donationModal.classList.contains('hidden')) {

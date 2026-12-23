@@ -454,6 +454,21 @@
     </div>
   </div>
 
+  <!-- Restart Confirmation Modal -->
+  <div id="restart-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="restart-modal-title">
+    <div class="modal-card confirm-card">
+      <div class="modal-header">
+        <h2 id="restart-modal-title" data-i18n="restartModalTitle">Atualização pronta</h2>
+        <button type="button" id="close-restart-modal-btn" class="icon-btn" title="Fechar" data-i18n-title="closeTitle">✕</button>
+      </div>
+      <div id="restart-modal-message" class="confirm-body"></div>
+      <div class="modal-footer">
+        <button type="button" id="restart-no-btn" class="action-btn" data-i18n="restartNoLater">Não (lembrar em 1 hora)</button>
+        <button type="button" id="restart-yes-btn" class="primary-btn">Sim (30s)</button>
+      </div>
+    </div>
+  </div>
+
   <script src="i18n.js"></script>
   <script src="renderer.js"></script>
 </body>
