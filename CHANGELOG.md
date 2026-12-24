@@ -2,6 +2,11 @@
 
 Todas as mudanças notáveis do **RO Multi** serão documentadas neste arquivo.
 
+## [1.0.11] - 2026-12-24
+
+### Correções
+- **Recarregamento garantido em abas travadas**: ao clicar em **Recarregar Todas** (ou no botão de atualizar de uma aba), se o processo da aba estiver travado e não responder em 1,5s, ele é reiniciado e recarregado à força automaticamente.
+
 ## [1.0.10] - 2026-12-24
 
 ### Correções

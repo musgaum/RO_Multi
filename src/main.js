@@ -361,11 +361,38 @@ function reloadPaneContents(paneId) {
   if (!contents || contents.isDestroyed()) return false;
   try {
     const current = contents.getURL() || '';
-    if (!current || current === 'about:blank' || /quadro\.html/i.test(current)) {
-      contents.loadURL('https://play.roclassicidle.com.br/');
+    const useDefault = !current || current === 'about:blank' || /quadro\.html/i.test(current);
+    const targetUrl = useDefault ? 'https://play.roclassicidle.com.br/' : current;
+
+    let started = false;
+    const onStart = () => {
+      started = true;
+    };
+    contents.once('did-start-loading', onStart);
+
+    if (useDefault || contents.isCrashed()) {
+      contents.loadURL(targetUrl).catch(() => {});
     } else {
       contents.reloadIgnoringCache();
     }
+
+    setTimeout(() => {
+      if (contents.isDestroyed()) return;
+      contents.removeListener('did-start-loading', onStart);
+      if (!started) {
+        try {
+          contents.forcefullyCrashRenderer();
+        } catch {
+          // ignore if renderer already terminated
+        }
+        setTimeout(() => {
+          if (!contents.isDestroyed()) {
+            contents.loadURL(targetUrl).catch(() => {});
+          }
+        }, 300);
+      }
+    }, 1500);
+
     return true;
   } catch (err) {
     console.error(`[main] Failed to reload pane ${paneId}:`, err);
