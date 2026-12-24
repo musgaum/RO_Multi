@@ -22,6 +22,10 @@ let activeInput = null;
 let observerTimer = null;
 let watcherStarted = false;
 let suppressDropdownUntil = 0;
+let isRunningAutofillCheck = false;
+let lastCredsFetchAt = 0;
+const CREDS_CACHE_TTL_MS = 15000;
+let lastReportedHasPassword = null;
 
 function isValidOrigin() {
   const origin = window.location.origin;
@@ -60,13 +64,11 @@ function observeRoot(root) {
       observerTimer = setTimeout(() => {
         observerTimer = null;
         fetchCredentialsAndMaybeAutofill();
-      }, 250);
+      }, 1500);
     });
     observer.observe(root, {
       childList: true,
-      subtree: true,
-      attributes: true,
-      attributeFilter: ['style', 'class', 'hidden']
+      subtree: true
     });
   } catch {
     // ignore observer errors on restricted roots
@@ -132,11 +134,13 @@ function querySelectorAllDeep(root, selector, seen = new Set()) {
     if (root.querySelectorAll) {
       results.push(...root.querySelectorAll(selector));
     }
-    const all = root.querySelectorAll ? root.querySelectorAll('*') : [];
-    for (const el of all) {
-      if (el.shadowRoot) {
-        observeRoot(el.shadowRoot);
-        results.push(...querySelectorAllDeep(el.shadowRoot, selector, seen));
+    if (!results.length && root.querySelectorAll) {
+      const all = root.querySelectorAll('*');
+      for (const el of all) {
+        if (el.shadowRoot) {
+          observeRoot(el.shadowRoot);
+          results.push(...querySelectorAllDeep(el.shadowRoot, selector, seen));
+        }
       }
     }
   } catch {
@@ -151,6 +155,11 @@ async function checkCharSelectAndAutoEnter() {
   let screen = null;
   for (const doc of docs) {
     try {
+      const byId = doc.getElementById ? doc.getElementById('CharSelectV4') : null;
+      if (byId && isVisible(byId) && byId.querySelectorAll('.char_canvas.is-filled').length > 0) {
+        screen = byId;
+        break;
+      }
       const candidates = querySelectorAllDeep(doc, '#CharSelectV4.pg-screen, #CharSelectV4');
       const found = candidates.find(
         (el) =>
@@ -722,79 +731,97 @@ function getDeepActiveElement(doc = document) {
   return el;
 }
 
-async function refreshCredentials() {
+async function refreshCredentials(force = false) {
   if (!isValidOrigin()) return;
+  const now = Date.now();
+  const url = window.location.href;
+  if (!force && url === lastFetchedUrl && now - lastCredsFetchAt < CREDS_CACHE_TTL_MS) {
+    return;
+  }
   try {
     const res = await ipcRenderer.invoke('pane:get-credentials', {
       origin: window.location.origin,
-      url: window.location.href
+      url
     });
     currentPaneId = res?.paneId ?? null;
     cachedCreds = Array.isArray(res?.credentials) ? res.credentials : [];
+    lastCredsFetchAt = Date.now();
   } catch {
     cachedCreds = [];
   }
 }
 
 async function fetchCredentialsAndMaybeAutofill() {
-  if (!isValidOrigin()) return;
+  if (!isValidOrigin() || isRunningAutofillCheck) return;
+  isRunningAutofillCheck = true;
+  try {
+    await checkCharSelectAndAutoEnter();
 
-  await checkCharSelectAndAutoEnter();
-
-  const url = window.location.href;
-  if (url !== lastFetchedUrl) {
-    lastFetchedUrl = url;
-    autoFilledForUrl = '';
-  }
-
-  await refreshCredentials();
-
-  const passwordInputs = findPasswordInputs(document);
-  const visiblePwd = passwordInputs.find(isVisible);
-  const hasPasswordField = passwordInputs.length > 0;
-
-  ipcRenderer.send('pane:login-form-detected', {
-    origin: window.location.origin,
-    hasPasswordField
-  });
-
-  if (!cachedCreds.length) return;
-  if (autoFilledForUrl === url && (!visiblePwd || visiblePwd.value)) return;
-
-  const primary = cachedCreds[0];
-  const shouldAutoFill =
-    cachedCreds.length === 1 || (currentPaneId !== null && primary.paneId === currentPaneId);
-
-  if (!shouldAutoFill) return;
-
-  if (visiblePwd) {
-    const rootNode = visiblePwd.getRootNode ? visiblePwd.getRootNode() : null;
-    const container =
-      visiblePwd.closest('form') ||
-      (rootNode && rootNode.querySelectorAll ? rootNode : null) ||
-      visiblePwd.ownerDocument ||
-      document;
-    const usernameInput = findUsernameInput(container, visiblePwd);
-    const pwdUntouched = !userTouchedFields.has(visiblePwd) && !visiblePwd.value;
-    const userUntouched = !usernameInput || !userTouchedFields.has(usernameInput);
-
-    if (pwdUntouched && userUntouched) {
-      autofillCredentials({ username: primary.username, password: primary.password });
-      autoFilledForUrl = url;
+    const url = window.location.href;
+    if (url !== lastFetchedUrl) {
+      lastFetchedUrl = url;
+      autoFilledForUrl = '';
+      lastCredsFetchAt = 0;
     }
-    await tryAutoClickLogin();
-  } else if (autoFilledForUrl !== url) {
-    const usernameInput = findUsernameInput(document, null);
-    if (
-      usernameInput &&
-      scoreUsernameCandidate(usernameInput) >= 6 &&
-      !userTouchedFields.has(usernameInput) &&
-      !usernameInput.value &&
-      primary.username
-    ) {
-      setNativeInputValue(usernameInput, primary.username);
-      autoFilledForUrl = url;
+
+    const passwordInputs = findPasswordInputs(document);
+    const visiblePwd = passwordInputs.find(isVisible);
+    const hasPasswordField = passwordInputs.length > 0;
+
+    if (hasPasswordField !== lastReportedHasPassword) {
+      lastReportedHasPassword = hasPasswordField;
+      ipcRenderer.send('pane:login-form-detected', {
+        origin: window.location.origin,
+        hasPasswordField
+      });
     }
+
+    if (!visiblePwd && autoFilledForUrl === url) {
+      return;
+    }
+
+    await refreshCredentials(false);
+
+    if (!cachedCreds.length) return;
+    if (autoFilledForUrl === url && (!visiblePwd || visiblePwd.value)) return;
+
+    const primary = cachedCreds[0];
+    const shouldAutoFill =
+      cachedCreds.length === 1 || (currentPaneId !== null && primary.paneId === currentPaneId);
+
+    if (!shouldAutoFill) return;
+
+    if (visiblePwd) {
+      const rootNode = visiblePwd.getRootNode ? visiblePwd.getRootNode() : null;
+      const container =
+        visiblePwd.closest('form') ||
+        (rootNode && rootNode.querySelectorAll ? rootNode : null) ||
+        visiblePwd.ownerDocument ||
+        document;
+      const usernameInput = findUsernameInput(container, visiblePwd);
+      const pwdUntouched = !userTouchedFields.has(visiblePwd) && !visiblePwd.value;
+      const userUntouched = !usernameInput || !userTouchedFields.has(usernameInput);
+
+      if (pwdUntouched && userUntouched) {
+        autofillCredentials({ username: primary.username, password: primary.password });
+        autoFilledForUrl = url;
+      }
+      await tryAutoClickLogin();
+    } else if (autoFilledForUrl !== url) {
+      const usernameInput = findUsernameInput(document, null);
+      if (
+        usernameInput &&
+        scoreUsernameCandidate(usernameInput) >= 6 &&
+        !userTouchedFields.has(usernameInput) &&
+        !usernameInput.value &&
+        primary.username
+      ) {
+        setNativeInputValue(usernameInput, primary.username);
+        autoFilledForUrl = url;
+      }
+    }
+  } finally {
+    isRunningAutofillCheck = false;
   }
 }
 
@@ -854,7 +881,7 @@ function attachListeners(doc) {
       }
 
       if (event.isTrusted && usernameTarget) {
-        await refreshCredentials();
+        await refreshCredentials(true);
         if (cachedCreds.length) {
           showDropdownForInput(usernameTarget);
         }
@@ -928,7 +955,7 @@ function startAutofillWatcher() {
 
   setInterval(() => {
     fetchCredentialsAndMaybeAutofill();
-  }, 2000);
+  }, 5000);
 }
 
 if (document.readyState !== 'loading') {

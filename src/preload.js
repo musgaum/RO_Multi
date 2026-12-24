@@ -24,6 +24,8 @@ contextBridge.exposeInMainWorld('api', {
       ipcRenderer.invoke('pane:autofill', { paneId, username, password }),
     reload: (paneId) => ipcRenderer.invoke('pane:reload', paneId),
     reloadAll: () => ipcRenderer.invoke('pane:reload-all'),
+    setAudio: (paneId, volume, muted) =>
+      ipcRenderer.invoke('pane:set-audio', { paneId, volume, muted }),
     onCredentialsSubmitted: (callback) => {
       const listener = (_, payload) => callback(payload);
       ipcRenderer.on('pane:credentials-submitted', listener);

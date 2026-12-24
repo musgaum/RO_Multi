@@ -24,9 +24,11 @@ const DEFAULT_STATE = {
   hidePaneToolbars: false,
   hideMainBar: false,
   minimizeToTrayOnClose: false,
+  muteOnMinimizeOrTray: false,
   tabletServerEnabled: false,
   tabletServerPort: 3456,
   mutedPanes: [false, false, false, false],
+  paneVolumes: [100, 100, 100, 100],
   maximizedPaneId: null,
   windowBounds: null,
   lastSeenVersion: '',
@@ -72,11 +74,18 @@ function normalizeState(raw) {
   const hidePaneToolbars = Boolean(raw?.hidePaneToolbars);
   const hideMainBar = Boolean(raw?.hideMainBar);
   const minimizeToTrayOnClose = Boolean(raw?.minimizeToTrayOnClose);
+  const muteOnMinimizeOrTray = Boolean(raw?.muteOnMinimizeOrTray);
   const tabletServerEnabled = Boolean(raw?.tabletServerEnabled);
   const tabletServerPort = Number(raw?.tabletServerPort) > 0 ? Number(raw.tabletServerPort) : 3456;
   const mutedPanes = Array.isArray(raw?.mutedPanes) && raw.mutedPanes.length === 4
     ? raw.mutedPanes.map((m) => Boolean(m))
     : [...DEFAULT_STATE.mutedPanes];
+  const paneVolumes = Array.isArray(raw?.paneVolumes) && raw.paneVolumes.length === 4
+    ? raw.paneVolumes.map((v) => {
+        const n = Math.round(Number(v));
+        return Number.isFinite(n) ? Math.max(0, Math.min(100, n)) : 100;
+      })
+    : [...DEFAULT_STATE.paneVolumes];
   const rawMax = Number(raw?.maximizedPaneId);
   const maximizedPaneId = Number.isInteger(rawMax) && rawMax >= 1 && rawMax <= 4 ? rawMax : null;
   const rb = raw?.windowBounds;
@@ -130,9 +139,11 @@ function normalizeState(raw) {
     hidePaneToolbars,
     hideMainBar,
     minimizeToTrayOnClose,
+    muteOnMinimizeOrTray,
     tabletServerEnabled,
     tabletServerPort,
     mutedPanes,
+    paneVolumes,
     maximizedPaneId,
     windowBounds,
     lastSeenVersion,

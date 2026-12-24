@@ -27,6 +27,12 @@ app.setPath('userData', path.join(app.getPath('appData'), 'ro-multi-browser'));
 app.commandLine.appendSwitch('disable-renderer-backgrounding');
 app.commandLine.appendSwitch('disable-background-timer-throttling');
 app.commandLine.appendSwitch('disable-backgrounding-occluded-windows');
+// Optimize memory & disk cache footprint across 4 simultaneous panes
+app.commandLine.appendSwitch('disk-cache-size', String(32 * 1024 * 1024));
+app.commandLine.appendSwitch('media-cache-size', String(16 * 1024 * 1024));
+app.commandLine.appendSwitch('js-flags', '--max-old-space-size=384');
+app.commandLine.appendSwitch('disable-features', 'MediaRouter,DialMediaRouteProvider,OptimizationHints,Translate');
+app.commandLine.appendSwitch('disable-component-update');
 
 const IS_SMOKE_TEST = process.argv.includes('--smoke-test');
 
@@ -65,6 +71,9 @@ function registerPaneSessions() {
       type: 'frame',
       filePath: panePreloadPath
     });
+    if (!IS_SMOKE_TEST) {
+      paneSession.clearCache().catch(() => {});
+    }
   }
 }
 
@@ -209,6 +218,150 @@ function getAppVersion() {
 }
 
 const autoReconnectTimers = new Map();
+let isWindowHiddenOrMinimized = false;
+
+function buildVolumeInjectionScript(vol) {
+  const safeVol = Number.isFinite(vol) ? Math.max(0, Math.min(1, vol)) : 1;
+  return `(() => {
+    window.__roMultiVol = ${safeVol};
+    if (!window.__roMultiVolPatched) {
+      window.__roMultiVolPatched = true;
+      const mediaRefs = new Set();
+      const baseVolMap = new WeakMap();
+      const gainSet = new Set();
+      const ctxGainMap = new WeakMap();
+      const trackMedia = (el) => {
+        if (!el || el.__roMultiTracked) return;
+        el.__roMultiTracked = true;
+        const ref = typeof WeakRef === 'function' ? new WeakRef(el) : el;
+        mediaRefs.add(ref);
+        if (typeof el.addEventListener === 'function') {
+          el.addEventListener('ended', () => mediaRefs.delete(ref), { once: true });
+        }
+      };
+      window.__roMultiMediaRefs = mediaRefs;
+      window.__roMultiTrackMedia = trackMedia;
+      window.__roMultiBaseVolMap = baseVolMap;
+      window.__roMultiGainSet = gainSet;
+
+      const proto = window.HTMLMediaElement && window.HTMLMediaElement.prototype;
+      const volDesc = proto && Object.getOwnPropertyDescriptor(proto, 'volume');
+      if (volDesc && volDesc.get && volDesc.set) {
+        window.__roMultiNativeVolSet = volDesc.set;
+        Object.defineProperty(proto, 'volume', {
+          configurable: true,
+          enumerable: volDesc.enumerable,
+          get() {
+            return baseVolMap.has(this) ? baseVolMap.get(this) : volDesc.get.call(this);
+          },
+          set(v) {
+            const num = Math.max(0, Math.min(1, Number(v)));
+            if (!Number.isFinite(num)) return;
+            baseVolMap.set(this, num);
+            trackMedia(this);
+            volDesc.set.call(this, Math.max(0, Math.min(1, num * (window.__roMultiVol ?? 1))));
+          }
+        });
+        const origPlay = proto.play;
+        if (typeof origPlay === 'function') {
+          proto.play = function (...args) {
+            trackMedia(this);
+            if (!baseVolMap.has(this)) {
+              baseVolMap.set(this, volDesc.get.call(this));
+            }
+            volDesc.set.call(
+              this,
+              Math.max(0, Math.min(1, (baseVolMap.get(this) ?? 1) * (window.__roMultiVol ?? 1)))
+            );
+            return origPlay.apply(this, args);
+          };
+        }
+      }
+
+      const audioNodeProto = window.AudioNode && window.AudioNode.prototype;
+      if (audioNodeProto && typeof audioNodeProto.connect === 'function') {
+        const origConnect = audioNodeProto.connect;
+        audioNodeProto.connect = function (dest, ...rest) {
+          try {
+            const ctx = this.context;
+            if (ctx && dest === ctx.destination && !this.__roMultiIsMasterGain) {
+              let master = ctxGainMap.get(ctx);
+              if (!master) {
+                master = ctx.createGain();
+                master.__roMultiIsMasterGain = true;
+                master.gain.value = window.__roMultiVol ?? 1;
+                origConnect.call(master, ctx.destination);
+                ctxGainMap.set(ctx, master);
+                gainSet.add(master);
+              }
+              return origConnect.call(this, master, ...rest);
+            }
+          } catch {}
+          return origConnect.call(this, dest, ...rest);
+        };
+      }
+    }
+
+    const scale = window.__roMultiVol ?? 1;
+    const nativeSet = window.__roMultiNativeVolSet;
+    const mediaRefs = window.__roMultiMediaRefs;
+    const trackMedia = window.__roMultiTrackMedia;
+    const baseVolMap = window.__roMultiBaseVolMap;
+    if (trackMedia) {
+      document.querySelectorAll('audio, video').forEach((el) => trackMedia(el));
+    }
+    if (mediaRefs && nativeSet) {
+      for (const ref of Array.from(mediaRefs)) {
+        const el = typeof WeakRef === 'function' && ref instanceof WeakRef ? ref.deref() : ref;
+        if (!el) {
+          mediaRefs.delete(ref);
+          continue;
+        }
+        try {
+          const base = baseVolMap.has(el) ? baseVolMap.get(el) : 1;
+          nativeSet.call(el, Math.max(0, Math.min(1, base * scale)));
+        } catch {}
+      }
+    }
+    if (window.__roMultiGainSet) {
+      window.__roMultiGainSet.forEach((g) => {
+        try {
+          g.gain.value = scale;
+        } catch {}
+      });
+    }
+  })()`;
+}
+
+function applyPaneVolumeToContents(contents, volumePercent) {
+  if (!contents || contents.isDestroyed()) return;
+  const vol = Math.max(0, Math.min(100, Math.round(Number(volumePercent) || 0))) / 100;
+  const script = buildVolumeInjectionScript(vol);
+  const frames = contents.mainFrame?.framesInSubtree || (contents.mainFrame ? [contents.mainFrame] : []);
+  for (const frame of frames) {
+    if (frame && !frame.isDestroyed()) {
+      frame.executeJavaScript(script).catch(() => {});
+    }
+  }
+}
+
+function syncPaneAudio(paneId, stateOverride) {
+  const contents = paneWebContents.get(Number(paneId));
+  if (!contents || contents.isDestroyed()) return;
+  const state = stateOverride || stateStore.loadState();
+  const forceMute = Boolean(state.muteOnMinimizeOrTray && isWindowHiddenOrMinimized);
+  const userMuted = Boolean(state.mutedPanes?.[paneId - 1]);
+  const vol = Number(state.paneVolumes?.[paneId - 1] ?? 100);
+  contents.setAudioMuted(forceMute || userMuted || vol <= 0);
+  applyPaneVolumeToContents(contents, vol);
+}
+
+function syncAllPanesAudio(stateOverride) {
+  const state = stateOverride || stateStore.loadState();
+  for (let id = 1; id <= 4; id += 1) {
+    syncPaneAudio(id, state);
+  }
+}
 
 function reloadPaneContents(paneId) {
   const contents = paneWebContents.get(Number(paneId));
@@ -277,6 +430,7 @@ function registerIpcHandlers() {
     const next = stateStore.saveState(partial);
     cachedShortcuts = { ...next.shortcuts };
     syncAutoReconnectTimers(next.autoReconnect);
+    syncAllPanesAudio(next);
     updateTrayMenu(next.language);
     return next;
   });
@@ -341,6 +495,17 @@ function registerIpcHandlers() {
   });
 
   ipcMain.handle('pane:reload', (_, paneId) => reloadPaneContents(paneId));
+
+  ipcMain.handle('pane:set-audio', (_, { paneId, volume, muted }) => {
+    const contents = paneWebContents.get(Number(paneId));
+    if (!contents || contents.isDestroyed()) return false;
+    const state = stateStore.loadState();
+    const forceMute = Boolean(state.muteOnMinimizeOrTray && isWindowHiddenOrMinimized);
+    const vol = Math.max(0, Math.min(100, Math.round(Number(volume) || 0)));
+    contents.setAudioMuted(forceMute || Boolean(muted) || vol <= 0);
+    applyPaneVolumeToContents(contents, vol);
+    return true;
+  });
 
   ipcMain.handle('pane:reload-all', () => {
     const results = [];
@@ -536,6 +701,20 @@ function createMainWindow() {
   mainWindow.loadFile(path.join(__dirname, 'renderer', 'index.html'));
   attachShortcutListener(mainWindow.webContents);
 
+  mainWindow.webContents.setWindowOpenHandler(({ url }) => {
+    if (url && /^https?:\/\//i.test(url)) {
+      shell.openExternal(url);
+    }
+    return { action: 'deny' };
+  });
+
+  mainWindow.webContents.on('will-navigate', (event, targetUrl) => {
+    if (targetUrl && /^https?:\/\//i.test(targetUrl)) {
+      event.preventDefault();
+      shell.openExternal(targetUrl);
+    }
+  });
+
   mainWindow.on('close', (event) => {
     if (!isQuitting && !IS_SMOKE_TEST && stateStore.loadState().minimizeToTrayOnClose) {
       event.preventDefault();
@@ -555,6 +734,26 @@ function createMainWindow() {
     if (mainWindow && !mainWindow.isDestroyed()) {
       mainWindow.webContents.send('ui:fullscreen-changed', false);
     }
+  });
+
+  mainWindow.on('minimize', () => {
+    isWindowHiddenOrMinimized = true;
+    syncAllPanesAudio();
+  });
+
+  mainWindow.on('hide', () => {
+    isWindowHiddenOrMinimized = true;
+    syncAllPanesAudio();
+  });
+
+  mainWindow.on('restore', () => {
+    isWindowHiddenOrMinimized = false;
+    syncAllPanesAudio();
+  });
+
+  mainWindow.on('show', () => {
+    isWindowHiddenOrMinimized = false;
+    syncAllPanesAudio();
   });
 
   mainWindow.on('closed', () => {
@@ -610,10 +809,30 @@ function createTray() {
   });
 }
 
+function getRegistrableDomain(hostname) {
+  const parts = String(hostname || '').toLowerCase().split('.').filter(Boolean);
+  if (parts.length <= 2) return parts.join('.');
+  return parts.slice(-2).join('.');
+}
+
+function isSameAppSite(currentUrl, targetUrl) {
+  try {
+    const target = new URL(targetUrl);
+    if (target.protocol !== 'http:' && target.protocol !== 'https:') return true;
+    const current = new URL(currentUrl);
+    if (current.protocol !== 'http:' && current.protocol !== 'https:') return true;
+    return getRegistrableDomain(current.hostname) === getRegistrableDomain(target.hostname);
+  } catch {
+    return true;
+  }
+}
+
 app.whenReady().then(() => {
   cachedShortcuts = { ...stateStore.loadState().shortcuts };
   powerBlockerId = powerSaveBlocker.start('prevent-app-suspension');
   registerPaneSessions();
+
+  const lastCrashRecoveryAt = new Map();
 
   app.on('web-contents-created', (_, contents) => {
     if (contents.getType() === 'webview') {
@@ -621,14 +840,46 @@ app.whenReady().then(() => {
       if (typeof paneId === 'number') {
         paneWebContents.set(paneId, contents);
         webContentsToPane.set(contents.id, paneId);
-        const applySavedMute = () => {
-          if (contents.isDestroyed()) return;
-          const muted = Boolean(stateStore.loadState().mutedPanes?.[paneId - 1]);
-          contents.setAudioMuted(muted);
-        };
-        applySavedMute();
-        contents.on('did-start-loading', applySavedMute);
+        const applySavedAudio = () => syncPaneAudio(paneId);
+        applySavedAudio();
+        contents.on('did-start-loading', applySavedAudio);
+        contents.on('dom-ready', applySavedAudio);
+        contents.on('did-frame-finish-load', applySavedAudio);
+
+        let unresponsiveTimer = null;
+        contents.on('unresponsive', () => {
+          if (IS_SMOKE_TEST || isQuitting || unresponsiveTimer) return;
+          unresponsiveTimer = setTimeout(() => {
+            unresponsiveTimer = null;
+            if (!contents.isDestroyed()) {
+              console.warn(`[main] Pane ${paneId} unresponsive for 15s, reloading.`);
+              reloadPaneContents(paneId);
+            }
+          }, 15000);
+        });
+        contents.on('responsive', () => {
+          if (unresponsiveTimer) {
+            clearTimeout(unresponsiveTimer);
+            unresponsiveTimer = null;
+          }
+        });
+        contents.on('render-process-gone', (_, details) => {
+          if (IS_SMOKE_TEST || isQuitting || details?.reason === 'clean-exit') return;
+          const now = Date.now();
+          const prev = lastCrashRecoveryAt.get(paneId) || 0;
+          if (now - prev < 15000) return;
+          lastCrashRecoveryAt.set(paneId, now);
+          console.warn(`[main] Pane ${paneId} renderer exited (${details?.reason}), recovering in 2s.`);
+          setTimeout(() => {
+            if (!isQuitting) reloadPaneContents(paneId);
+          }, 2000);
+        });
+
         contents.once('destroyed', () => {
+          if (unresponsiveTimer) {
+            clearTimeout(unresponsiveTimer);
+            unresponsiveTimer = null;
+          }
           if (paneWebContents.get(paneId) === contents) {
             paneWebContents.delete(paneId);
           }
@@ -640,9 +891,18 @@ app.whenReady().then(() => {
       attachShortcutListener(contents);
       contents.setWindowOpenHandler(({ url }) => {
         if (url && /^https?:\/\//i.test(url)) {
-          contents.loadURL(url);
+          shell.openExternal(url);
         }
         return { action: 'deny' };
+      });
+      contents.on('will-navigate', (event, targetUrl) => {
+        if (targetUrl && /^https?:\/\//i.test(targetUrl)) {
+          const currentUrl = contents.getURL() || '';
+          if (!isSameAppSite(currentUrl, targetUrl)) {
+            event.preventDefault();
+            shell.openExternal(targetUrl);
+          }
+        }
       });
     }
   });

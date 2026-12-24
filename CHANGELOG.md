@@ -2,6 +2,20 @@
 
 Todas as mudanças notáveis do **RO Multi** serão documentadas neste arquivo.
 
+## [1.0.8] - 2026-12-24
+
+### Novidades
+- **Controle de volume por aba (0–100%) e Mudo**: ao clicar no ícone de caixa de som da aba, abre uma janelinha com barra horizontal de volume e caixa **Mudo** ao lado (salvo entre versões).
+- **Silenciar ao minimizar ou ocultar na bandeja**: nova opção em **Configurações → Áudio** que silencia automaticamente todas as abas quando a janela é minimizada ou escondida na bandeja.
+- **Botão de Sugestões (GitHub)**: novo ícone de balão de conversa na barra principal para enviar sugestões ou relatos diretamente para o GitHub.
+- **Atualização automática mais fluida**: verifica atualizações logo ao iniciar, baixa automaticamente em segundo plano sem janela extra e pergunta apenas se deseja reiniciar (com contagem regressiva de 30s no botão **Não** e lembrete a cada 1 hora).
+- **Links no navegador externo**: popups, links para outros domínios e links das notas de versão agora abrem automaticamente no navegador padrão do sistema.
+- **Versão Android independente (APK)**: adicionado projeto Android nativo com 4 abas isoladas (GeckoView) e build automático do `RO-Multi-Android.apk` nas releases do GitHub.
+
+### Correções e Otimizações
+- **Fim dos travamentos nas abas**: corrigido excesso de varreduras no DOM e chamadas IPC contínuas durante o jogo, eliminado vazamento de memória em efeitos sonoros (`Audio`) e adicionada recuperação automática de abas travadas.
+- **Menor uso de memória e disco**: limites configurados para cache de disco (32 MB), cache de mídia (16 MB) e heap V8 por aba (384 MB), além de limpeza automática do cache HTTP ao iniciar (mantendo logins e senhas intactos).
+
 ## [1.0.7] - 2026-12-24
 
 ### Novidades

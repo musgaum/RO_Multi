@@ -72,6 +72,12 @@
         </svg>
         <span class="btn-text" data-i18n="fullscreen">Tela cheia</span>
       </button>
+      <button type="button" id="open-suggestions-btn" class="action-btn" title="Enviar sugestão no GitHub" data-i18n-title="suggestionsTitle">
+        <svg class="btn-icon" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path>
+        </svg>
+        <span class="btn-text" data-i18n="suggestions">Sugestões</span>
+      </button>
       <button type="button" id="open-settings-btn" class="action-btn" title="Configurações">
         <svg class="btn-icon" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <circle cx="12" cy="12" r="3"></circle>
@@ -85,6 +91,16 @@
   <button type="button" id="restore-main-bar-btn" class="restore-bar-btn" title="Mostrar barra principal (Ctrl+Shift+H)">☰</button>
 
   <main id="panes-grid" class="panes-grid layout-grid-2x2"></main>
+
+  <!-- Floating Volume Popover -->
+  <div id="volume-popover" class="volume-popover hidden" role="dialog" aria-label="Volume">
+    <input type="range" id="volume-popover-slider" min="0" max="100" step="1" value="100" />
+    <span id="volume-popover-value" class="volume-value">100%</span>
+    <label class="volume-mute-box">
+      <input type="checkbox" id="volume-popover-mute" />
+      <span data-i18n="muteLabel">Mudo</span>
+    </label>
+  </div>
 
   <!-- Floating Update Available Banner -->
   <aside id="update-banner" class="update-banner hidden" role="dialog" aria-label="Atualização disponível">
@@ -261,6 +277,17 @@
             <label class="toggle-row">
               <input type="checkbox" id="chk-minimize-to-tray" />
               <span data-i18n="chkMinimizeToTrayLabel">Ao clicar em fechar (X), ocultar na bandeja do sistema</span>
+            </label>
+          </div>
+        </section>
+
+        <section class="settings-section">
+          <h3 data-i18n="settingsAudioTitle">Áudio</h3>
+          <p class="settings-desc" data-i18n="settingsAudioDesc">Configure o comportamento do som das abas.</p>
+          <div class="settings-toggles">
+            <label class="toggle-row">
+              <input type="checkbox" id="chk-mute-on-minimize" />
+              <span data-i18n="chkMuteOnMinimizeLabel">Silenciar sons do jogo ao minimizar ou ocultar na bandeja</span>
             </label>
           </div>
         </section>
@@ -467,9 +494,42 @@
       </div>
       <div id="restart-modal-message" class="confirm-body"></div>
       <div class="modal-footer">
-        <button type="button" id="restart-no-btn" class="action-btn" data-i18n="restartNoLater">Não (lembrar em 1 hora)</button>
-        <button type="button" id="restart-yes-btn" class="primary-btn">Sim (30s)</button>
+        <button type="button" id="restart-no-btn" class="action-btn">Não (30s)</button>
+        <button type="button" id="restart-yes-btn" class="primary-btn" data-i18n="yesRestartNow">Sim, reiniciar</button>
       </div>
+    </div>
+  </div>
+
+  <!-- Suggestions Modal -->
+  <div id="suggestions-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="suggestions-modal-title">
+    <div class="modal-card settings-card">
+      <div class="modal-header">
+        <h2 id="suggestions-modal-title" data-i18n="suggestionsModalTitle">Enviar Sugestão</h2>
+        <button type="button" id="close-suggestions-btn" class="icon-btn" title="Fechar" data-i18n-title="closeTitle">✕</button>
+      </div>
+      <form id="suggestions-form" class="suggestions-body">
+        <p class="settings-desc" style="margin:0;" data-i18n="suggestionsModalDesc">Escreva sua ideia ou relato abaixo. Ao clicar em enviar, o GitHub abrirá com sua mensagem preenchida para confirmar o envio.</p>
+        <label class="suggestions-field">
+          <span data-i18n="suggestionTypeLabel">Tipo</span>
+          <select id="suggestion-type">
+            <option value="enhancement" data-i18n="suggestionTypeFeature">Sugestão de melhoria</option>
+            <option value="bug" data-i18n="suggestionTypeBug">Relatar problema</option>
+            <option value="question" data-i18n="suggestionTypeOther">Outro</option>
+          </select>
+        </label>
+        <label class="suggestions-field">
+          <span data-i18n="suggestionTitleLabel">Título *</span>
+          <input type="text" id="suggestion-title" required placeholder="Ex.: Adicionar atalho para..." data-i18n-placeholder="suggestionTitlePlaceholder" />
+        </label>
+        <label class="suggestions-field">
+          <span data-i18n="suggestionBodyLabel">Descrição *</span>
+          <textarea id="suggestion-body" rows="5" required placeholder="Descreva em detalhes sua sugestão ou problema..." data-i18n-placeholder="suggestionBodyPlaceholder"></textarea>
+        </label>
+        <div class="modal-footer" style="padding: 8px 0 0 0;">
+          <button type="button" id="cancel-suggestions-btn" class="action-btn" data-i18n="cancel">Cancelar</button>
+          <button type="submit" class="primary-btn" data-i18n="sendToGithubBtn">Enviar para o GitHub</button>
+        </div>
+      </form>
     </div>
   </div>
 

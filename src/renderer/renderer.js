@@ -3,6 +3,7 @@ const layoutButtons = Array.from(document.querySelectorAll('.layout-btn[data-lay
 const paneMaxButtons = Array.from(document.querySelectorAll('.pane-max-btn'));
 const reloadAllBtn = document.getElementById('reload-all-btn');
 const openPasswordsBtn = document.getElementById('open-passwords-btn');
+const openSuggestionsBtn = document.getElementById('open-suggestions-btn');
 const openSettingsBtn = document.getElementById('open-settings-btn');
 const togglePaneToolbarsBtn = document.getElementById('toggle-pane-toolbars-btn');
 const toggleMainBarBtn = document.getElementById('toggle-main-bar-btn');
@@ -17,6 +18,18 @@ const barPosButtons = Array.from(document.querySelectorAll('.bar-pos-btn'));
 const chkHidePaneToolbars = document.getElementById('chk-hide-pane-toolbars');
 const chkHideMainBar = document.getElementById('chk-hide-main-bar');
 const chkMinimizeToTray = document.getElementById('chk-minimize-to-tray');
+const chkMuteOnMinimize = document.getElementById('chk-mute-on-minimize');
+const volumePopover = document.getElementById('volume-popover');
+const volumePopoverSlider = document.getElementById('volume-popover-slider');
+const volumePopoverValue = document.getElementById('volume-popover-value');
+const volumePopoverMute = document.getElementById('volume-popover-mute');
+const suggestionsModal = document.getElementById('suggestions-modal');
+const closeSuggestionsBtn = document.getElementById('close-suggestions-btn');
+const cancelSuggestionsBtn = document.getElementById('cancel-suggestions-btn');
+const suggestionsForm = document.getElementById('suggestions-form');
+const suggestionType = document.getElementById('suggestion-type');
+const suggestionTitle = document.getElementById('suggestion-title');
+const suggestionBody = document.getElementById('suggestion-body');
 const shortcutsListEl = document.getElementById('shortcuts-list');
 const resetShortcutsBtn = document.getElementById('reset-shortcuts-btn');
 const chkTabletServer = document.getElementById('chk-tablet-server');
@@ -103,9 +116,11 @@ let appState = {
   hidePaneToolbars: false,
   hideMainBar: false,
   minimizeToTrayOnClose: false,
+  muteOnMinimizeOrTray: false,
   tabletServerEnabled: false,
   tabletServerPort: 3456,
   mutedPanes: [false, false, false, false],
+  paneVolumes: [100, 100, 100, 100],
   maximizedPaneId: null,
   urls: [DEFAULT_URL, DEFAULT_URL, DEFAULT_URL, DEFAULT_URL],
   autoCharacters: [
@@ -130,6 +145,7 @@ let recordingAction = null;
 let pendingShortcutConflict = null;
 let pixCopiedTimer = null;
 let currentLanguage = 'pt-BR';
+let activeVolumePaneId = null;
 let startupModalQueue = [];
 let pendingRestartVersion = '';
 let restartCountdownTimer = null;
@@ -137,6 +153,8 @@ let restartReminderTimer = null;
 let restartSecondsLeft = 30;
 const RESTART_COUNTDOWN_SECONDS = 30;
 const RESTART_REMINDER_MS = 60 * 60 * 1000;
+let isAutoUpdating = false;
+let downloadedUpdateVersion = '';
 
 function tr(key, params = {}) {
   return window.I18N ? window.I18N.t(currentLanguage, key, params) : key;
@@ -489,10 +507,11 @@ function createPaneElement(index, initialUrl) {
   urlInput.setAttribute('aria-label', tr('paneUrlAria', { id: paneId }));
 
   const initialMuted = Boolean(appState.mutedPanes?.[index]);
+  const initialVol = Number(appState.paneVolumes?.[index] ?? 100);
   const muteBtn = document.createElement('button');
   muteBtn.type = 'button';
   muteBtn.className = 'pane-btn';
-  muteBtn.textContent = initialMuted ? '🔇' : '🔊';
+  muteBtn.textContent = getSpeakerIcon(initialMuted, initialVol);
   muteBtn.title = tr('paneMute');
 
   const maxBtn = document.createElement('button');
@@ -580,15 +599,9 @@ function createPaneElement(index, initialUrl) {
     window.api.pane.reload(paneId);
   });
 
-  muteBtn.addEventListener('click', () => {
-    paneObj.muted = !paneObj.muted;
-    webview.setAudioMuted(paneObj.muted);
-    muteBtn.textContent = paneObj.muted ? '🔇' : '🔊';
-    if (!Array.isArray(appState.mutedPanes) || appState.mutedPanes.length !== 4) {
-      appState.mutedPanes = [false, false, false, false];
-    }
-    appState.mutedPanes[index] = paneObj.muted;
-    window.api.state.save({ mutedPanes: appState.mutedPanes });
+  muteBtn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    openVolumePopover(paneObj);
   });
 
   maxBtn.addEventListener('click', () => {
@@ -602,12 +615,103 @@ function createPaneElement(index, initialUrl) {
     if (e.isMainFrame !== false) handleUrlChange(e.url);
   });
   webview.addEventListener('dom-ready', () => {
-    webview.setAudioMuted(paneObj.muted);
+    const vol = Number(appState.paneVolumes?.[index] ?? 100);
+    window.api.pane.setAudio(paneId, vol, paneObj.muted);
     updateNavButtons();
   });
 
   return paneObj;
 }
+
+function getSpeakerIcon(muted, volume) {
+  if (muted || Number(volume) <= 0) return '🔇';
+  if (Number(volume) <= 50) return '🔉';
+  return '🔊';
+}
+
+function closeVolumePopover() {
+  activeVolumePaneId = null;
+  volumePopover.classList.add('hidden');
+}
+
+function openVolumePopover(paneObj) {
+  if (activeVolumePaneId === paneObj.paneId && !volumePopover.classList.contains('hidden')) {
+    closeVolumePopover();
+    return;
+  }
+  activeVolumePaneId = paneObj.paneId;
+  const vol = Math.max(0, Math.min(100, Number(appState.paneVolumes?.[paneObj.index] ?? 100)));
+  const muted = Boolean(appState.mutedPanes?.[paneObj.index]);
+
+  volumePopoverSlider.value = String(vol);
+  volumePopoverValue.textContent = `${vol}%`;
+  volumePopoverMute.checked = muted;
+
+  volumePopover.classList.remove('hidden');
+  const btnRect = paneObj.muteBtn.getBoundingClientRect();
+  const popRect = volumePopover.getBoundingClientRect();
+  const left = Math.max(8, Math.min(window.innerWidth - popRect.width - 8, btnRect.right - popRect.width));
+  const top = Math.max(8, Math.min(window.innerHeight - popRect.height - 8, btnRect.bottom + 6));
+  volumePopover.style.left = `${Math.round(left)}px`;
+  volumePopover.style.top = `${Math.round(top)}px`;
+}
+
+volumePopover.addEventListener('click', (e) => {
+  e.stopPropagation();
+});
+
+volumePopoverSlider.addEventListener('input', () => {
+  if (!activeVolumePaneId) return;
+  const paneObj = panes.find((p) => p.paneId === activeVolumePaneId);
+  if (!paneObj) return;
+  const vol = Math.max(0, Math.min(100, Math.round(Number(volumePopoverSlider.value) || 0)));
+  volumePopoverValue.textContent = `${vol}%`;
+  if (!Array.isArray(appState.paneVolumes) || appState.paneVolumes.length !== 4) {
+    appState.paneVolumes = [100, 100, 100, 100];
+  }
+  if (!Array.isArray(appState.mutedPanes) || appState.mutedPanes.length !== 4) {
+    appState.mutedPanes = [false, false, false, false];
+  }
+  appState.paneVolumes[paneObj.index] = vol;
+  if (vol > 0 && appState.mutedPanes[paneObj.index]) {
+    appState.mutedPanes[paneObj.index] = false;
+    volumePopoverMute.checked = false;
+  }
+  paneObj.muted = Boolean(appState.mutedPanes[paneObj.index]);
+  paneObj.muteBtn.textContent = getSpeakerIcon(paneObj.muted, vol);
+  window.api.pane.setAudio(paneObj.paneId, vol, paneObj.muted);
+});
+
+volumePopoverSlider.addEventListener('change', () => {
+  window.api.state.save({
+    paneVolumes: appState.paneVolumes,
+    mutedPanes: appState.mutedPanes
+  });
+});
+
+volumePopoverMute.addEventListener('change', () => {
+  if (!activeVolumePaneId) return;
+  const paneObj = panes.find((p) => p.paneId === activeVolumePaneId);
+  if (!paneObj) return;
+  if (!Array.isArray(appState.mutedPanes) || appState.mutedPanes.length !== 4) {
+    appState.mutedPanes = [false, false, false, false];
+  }
+  const muted = Boolean(volumePopoverMute.checked);
+  const vol = Number(appState.paneVolumes?.[paneObj.index] ?? 100);
+  appState.mutedPanes[paneObj.index] = muted;
+  paneObj.muted = muted;
+  paneObj.muteBtn.textContent = getSpeakerIcon(muted, vol);
+  window.api.pane.setAudio(paneObj.paneId, vol, muted);
+  window.api.state.save({ mutedPanes: appState.mutedPanes });
+});
+
+document.addEventListener('click', () => {
+  if (!volumePopover.classList.contains('hidden')) {
+    closeVolumePopover();
+  }
+});
+window.addEventListener('blur', closeVolumePopover);
+window.addEventListener('resize', closeVolumePopover);
 
 // Password Manager Modal
 function openPasswordsModal() {
@@ -807,14 +911,40 @@ function renderTabletStatus(status) {
   tabletUrlsBox.classList.remove('hidden');
 }
 
+async function handleUpdateFound(info) {
+  if (!info || !info.hasUpdate || isAutoUpdating) return;
+  const latestVer = String(info.latestVersion || '').replace(/^v/i, '');
+  if (downloadedUpdateVersion && downloadedUpdateVersion === latestVer) {
+    if (restartModal.classList.contains('hidden')) {
+      openRestartModal(downloadedUpdateVersion);
+    }
+    return;
+  }
+  isAutoUpdating = true;
+  pendingUpdateUrl = info.url || 'https://github.com/musgaum/RO_Multi';
+  try {
+    const res = await window.api.app.applyUpdate();
+    if (res && res.ok) {
+      downloadedUpdateVersion = String(res.version || latestVer || '').replace(/^v/i, '');
+      hideUpdateBanner();
+      applyUpdateSettingsBtn.classList.add('hidden');
+      if (updateStatusText) {
+        updateStatusText.textContent = tr('updateDownloadedStatus', {
+          version: downloadedUpdateVersion
+        });
+      }
+      openRestartModal(downloadedUpdateVersion);
+    }
+  } catch (err) {
+    console.error('[renderer] Auto-update failed:', err);
+  } finally {
+    isAutoUpdating = false;
+  }
+}
+
 function showUpdateBanner(info) {
   if (!info || !info.hasUpdate) return;
-  pendingUpdateUrl = info.url || 'https://github.com/musgaum/RO_Multi';
-  updateBannerText.textContent = tr('updateAvailableMsg', {
-    latest: info.latestVersion,
-    current: info.currentVersion
-  });
-  updateBanner.classList.remove('hidden');
+  handleUpdateFound(info);
 }
 
 function hideUpdateBanner() {
@@ -822,7 +952,7 @@ function hideUpdateBanner() {
 }
 
 function appendInlineMarkdown(parent, text) {
-  const tokenRegex = /(\*\*[^*]+\*\*|`[^`]+`)/g;
+  const tokenRegex = /(\*\*[^*]+\*\*|`[^`]+`|https?:\/\/[^\s)]+)/g;
   let lastIndex = 0;
   let match;
   while ((match = tokenRegex.exec(text)) !== null) {
@@ -838,6 +968,17 @@ function appendInlineMarkdown(parent, text) {
       const code = document.createElement('code');
       code.textContent = token.slice(1, -1);
       parent.appendChild(code);
+    } else if (/^https?:\/\//i.test(token)) {
+      const link = document.createElement('a');
+      link.href = '#';
+      link.textContent = token;
+      link.style.color = '#60a5fa';
+      link.style.textDecoration = 'underline';
+      link.addEventListener('click', (e) => {
+        e.preventDefault();
+        window.api.app.openExternal(token);
+      });
+      parent.appendChild(link);
     }
     lastIndex = match.index + token.length;
   }
@@ -1030,6 +1171,7 @@ async function runLiveUpdate(btnEl, statusEl) {
   }
   hideUpdateBanner();
   applyUpdateSettingsBtn.classList.add('hidden');
+  downloadedUpdateVersion = String(res.version || '').replace(/^v/i, '');
   if (statusEl) {
     statusEl.textContent = tr('updateDownloadedStatus', { version: res.version || '' });
   }
@@ -1067,16 +1209,17 @@ function openRestartModal(version) {
   });
   restartSecondsLeft = RESTART_COUNTDOWN_SECONDS;
   restartYesBtn.disabled = false;
-  restartYesBtn.textContent = tr('restartYesCountdown', { seconds: restartSecondsLeft });
+  restartYesBtn.textContent = tr('yesRestartNow');
+  restartNoBtn.textContent = tr('noCountdown', { seconds: restartSecondsLeft });
   restartModal.classList.remove('hidden');
 
   restartCountdownTimer = setInterval(() => {
     restartSecondsLeft -= 1;
     if (restartSecondsLeft <= 0) {
-      triggerAppRestart();
+      deferRestartModal();
       return;
     }
-    restartYesBtn.textContent = tr('restartYesCountdown', { seconds: restartSecondsLeft });
+    restartNoBtn.textContent = tr('noCountdown', { seconds: restartSecondsLeft });
   }, 1000);
 }
 
@@ -1128,6 +1271,41 @@ closeReleaseNotesBtn.addEventListener('click', closeReleaseNotesModal);
 releaseNotesOkBtn.addEventListener('click', closeReleaseNotesModal);
 releaseNotesModal.addEventListener('click', (e) => {
   if (e.target === releaseNotesModal) closeReleaseNotesModal();
+});
+
+function openSuggestionsModal() {
+  suggestionsModal.classList.remove('hidden');
+  suggestionTitle.focus();
+}
+
+function closeSuggestionsModal() {
+  suggestionsModal.classList.add('hidden');
+}
+
+openSuggestionsBtn.addEventListener('click', openSuggestionsModal);
+closeSuggestionsBtn.addEventListener('click', closeSuggestionsModal);
+cancelSuggestionsBtn.addEventListener('click', closeSuggestionsModal);
+suggestionsModal.addEventListener('click', (e) => {
+  if (e.target === suggestionsModal) closeSuggestionsModal();
+});
+suggestionsForm.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const type = suggestionType.value || 'enhancement';
+  const title = suggestionTitle.value.trim();
+  const body = suggestionBody.value.trim();
+  if (!title || !body) return;
+  const prefix = type === 'bug' ? '[Bug]' : type === 'question' ? '[Outro]' : '[Sugestão]';
+  const fullTitle = `${prefix} ${title}`;
+  const fullBody = `${body}\n\n---\nVersão: v${currentAppVersion || 'desconhecida'}`;
+  const issueUrl =
+    `https://github.com/musgaum/RO_Multi/issues/new` +
+    `?title=${encodeURIComponent(fullTitle)}` +
+    `&body=${encodeURIComponent(fullBody)}` +
+    `&labels=${encodeURIComponent(type)}`;
+  await window.api.app.openExternal(issueUrl);
+  suggestionTitle.value = '';
+  suggestionBody.value = '';
+  closeSuggestionsModal();
 });
 
 openSettingsBtn.addEventListener('click', async () => {
@@ -1218,6 +1396,11 @@ window.addEventListener(
   async (e) => {
     if (!recordingAction) {
       if (e.key === 'Escape') {
+        if (!volumePopover.classList.contains('hidden')) {
+          e.preventDefault();
+          closeVolumePopover();
+          return;
+        }
         if (!shortcutConflictModal.classList.contains('hidden')) {
           e.preventDefault();
           closeShortcutConflictModal();
@@ -1226,6 +1409,11 @@ window.addEventListener(
         if (!restartModal.classList.contains('hidden')) {
           e.preventDefault();
           deferRestartModal();
+          return;
+        }
+        if (!suggestionsModal.classList.contains('hidden')) {
+          e.preventDefault();
+          closeSuggestionsModal();
           return;
         }
         if (!donationModal.classList.contains('hidden')) {
@@ -1305,6 +1493,11 @@ chkHideMainBar.addEventListener('change', () => {
 chkMinimizeToTray.addEventListener('change', () => {
   appState.minimizeToTrayOnClose = chkMinimizeToTray.checked;
   window.api.state.save({ minimizeToTrayOnClose: appState.minimizeToTrayOnClose });
+});
+
+chkMuteOnMinimize.addEventListener('change', () => {
+  appState.muteOnMinimizeOrTray = chkMuteOnMinimize.checked;
+  window.api.state.save({ muteOnMinimizeOrTray: appState.muteOnMinimizeOrTray });
 });
 
 function saveAutoCharacters() {
@@ -1417,6 +1610,7 @@ async function init() {
   applyBarPosition(appState.barPosition);
   applyUiVisibility(appState.hidePaneToolbars, appState.hideMainBar);
   chkMinimizeToTray.checked = Boolean(appState.minimizeToTrayOnClose);
+  chkMuteOnMinimize.checked = Boolean(appState.muteOnMinimizeOrTray);
   autoCharControls.forEach(({ chk, input }, idx) => {
     const cfg = appState.autoCharacters?.[idx] || { enabled: false, name: '' };
     chk.checked = Boolean(cfg.enabled);
@@ -1499,6 +1693,15 @@ async function init() {
     }
     startupModalQueue.push('donation');
     openNextStartupModal();
+
+    window.api.app
+      .checkUpdates()
+      .then((res) => {
+        if (res && res.hasUpdate) {
+          handleUpdateFound(res);
+        }
+      })
+      .catch(() => {});
   }
 
   if (isSmoke) {
