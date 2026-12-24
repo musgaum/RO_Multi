@@ -1,5 +1,6 @@
 const panesGrid = document.getElementById('panes-grid');
-const layoutButtons = Array.from(document.querySelectorAll('.layout-btn'));
+const layoutButtons = Array.from(document.querySelectorAll('.layout-btn[data-layout]'));
+const paneMaxButtons = Array.from(document.querySelectorAll('.pane-max-btn'));
 const reloadAllBtn = document.getElementById('reload-all-btn');
 const openPasswordsBtn = document.getElementById('open-passwords-btn');
 const openSettingsBtn = document.getElementById('open-settings-btn');
@@ -148,7 +149,11 @@ const SHORTCUT_ITEMS = [
   { action: 'layoutGrid', labelKey: 'shortcut_layoutGrid' },
   { action: 'layoutCols', labelKey: 'shortcut_layoutCols' },
   { action: 'openPasswords', labelKey: 'shortcut_openPasswords' },
-  { action: 'openSettings', labelKey: 'shortcut_openSettings' }
+  { action: 'openSettings', labelKey: 'shortcut_openSettings' },
+  { action: 'maximizePane1', labelKey: 'shortcut_maximizePane1' },
+  { action: 'maximizePane2', labelKey: 'shortcut_maximizePane2' },
+  { action: 'maximizePane3', labelKey: 'shortcut_maximizePane3' },
+  { action: 'maximizePane4', labelKey: 'shortcut_maximizePane4' }
 ];
 
 function normalizeUrlInput(raw) {
@@ -172,13 +177,21 @@ function getOriginSafe(url) {
   }
 }
 
+function syncViewButtonsState() {
+  const maxId = appState.maximizedPaneId;
+  layoutButtons.forEach((btn) => {
+    btn.classList.toggle('active', !maxId && btn.dataset.layout === appState.layout);
+  });
+  paneMaxButtons.forEach((btn) => {
+    btn.classList.toggle('active', Number(btn.dataset.paneMax) === maxId);
+  });
+}
+
 function applyLayout(layout) {
   const valid = ['grid-2x2', 'cols-4', 'rows-2'].includes(layout) ? layout : 'grid-2x2';
   appState.layout = valid;
   panesGrid.className = `panes-grid layout-${valid}`;
-  layoutButtons.forEach((btn) => {
-    btn.classList.toggle('active', btn.dataset.layout === valid);
-  });
+  syncViewButtonsState();
 }
 
 function applyBarPosition(barPosition) {
@@ -225,6 +238,35 @@ function updateBarTooltips() {
   const colsBtn = layoutButtons.find((b) => b.dataset.layout === 'cols-4');
   if (gridBtn) gridBtn.title = fmt(tr('layoutLandscape'), s.layoutGrid);
   if (colsBtn) colsBtn.title = fmt(tr('layoutPortrait'), s.layoutCols);
+  paneMaxButtons.forEach((btn) => {
+    const id = btn.dataset.paneMax;
+    btn.title = fmt(tr(`shortcut_maximizePane${id}`), s[`maximizePane${id}`]);
+  });
+  panes.forEach((p) => {
+    p.maxBtn.title = fmt(tr('paneMaximize'), s[`maximizePane${p.paneId}`]);
+  });
+}
+
+function clearMaximizedPane() {
+  panes.forEach((p) => {
+    p.el.classList.remove('maximized');
+    p.maxBtn.textContent = '⛶';
+  });
+  appState.maximizedPaneId = null;
+}
+
+function toggleMaximizePane(paneId) {
+  const target = panes.find((p) => p.paneId === paneId);
+  if (!target) return;
+  const isMax = target.el.classList.contains('maximized');
+  clearMaximizedPane();
+  if (!isMax) {
+    target.el.classList.add('maximized');
+    target.maxBtn.textContent = '🗗';
+    appState.maximizedPaneId = paneId;
+  }
+  syncViewButtonsState();
+  window.api.state.save({ maximizedPaneId: appState.maximizedPaneId });
 }
 
 function applyLanguage(lang) {
@@ -343,12 +385,14 @@ function handleShortcutAction(action) {
       window.api.pane.reloadAll();
       break;
     case 'layoutGrid':
+      clearMaximizedPane();
       applyLayout('grid-2x2');
-      window.api.state.save({ layout: 'grid-2x2' });
+      window.api.state.save({ layout: 'grid-2x2', maximizedPaneId: null });
       break;
     case 'layoutCols':
+      clearMaximizedPane();
       applyLayout('cols-4');
-      window.api.state.save({ layout: 'cols-4' });
+      window.api.state.save({ layout: 'cols-4', maximizedPaneId: null });
       break;
     case 'openPasswords':
       if (passwordsModal.classList.contains('hidden')) openPasswordsModal();
@@ -360,6 +404,18 @@ function handleShortcutAction(action) {
       } else {
         settingsModal.classList.add('hidden');
       }
+      break;
+    case 'maximizePane1':
+      toggleMaximizePane(1);
+      break;
+    case 'maximizePane2':
+      toggleMaximizePane(2);
+      break;
+    case 'maximizePane3':
+      toggleMaximizePane(3);
+      break;
+    case 'maximizePane4':
+      toggleMaximizePane(4);
       break;
     default:
       break;
@@ -443,7 +499,8 @@ function createPaneElement(index, initialUrl) {
   maxBtn.type = 'button';
   maxBtn.className = 'pane-btn';
   maxBtn.textContent = '⛶';
-  maxBtn.title = tr('paneMaximize');
+  const maxKey = appState.shortcuts?.[`maximizePane${paneId}`];
+  maxBtn.title = maxKey ? `${tr('paneMaximize')} (${maxKey})` : tr('paneMaximize');
 
   toolbar.append(numPill, backBtn, forwardBtn, reloadBtn, urlInput, muteBtn, maxBtn);
 
@@ -535,19 +592,7 @@ function createPaneElement(index, initialUrl) {
   });
 
   maxBtn.addEventListener('click', () => {
-    const isMax = paneEl.classList.contains('maximized');
-    panes.forEach((p) => {
-      p.el.classList.remove('maximized');
-      p.maxBtn.textContent = '⛶';
-    });
-    if (!isMax) {
-      paneEl.classList.add('maximized');
-      maxBtn.textContent = '🗗';
-      appState.maximizedPaneId = paneId;
-    } else {
-      appState.maximizedPaneId = null;
-    }
-    window.api.state.save({ maximizedPaneId: appState.maximizedPaneId });
+    toggleMaximizePane(paneId);
   });
 
   webview.addEventListener('did-navigate', (e) => {
@@ -719,8 +764,15 @@ function renderPasswordsList() {
 // Event bindings
 layoutButtons.forEach((btn) => {
   btn.addEventListener('click', () => {
+    clearMaximizedPane();
     applyLayout(btn.dataset.layout);
-    window.api.state.save({ layout: appState.layout });
+    window.api.state.save({ layout: appState.layout, maximizedPaneId: null });
+  });
+});
+
+paneMaxButtons.forEach((btn) => {
+  btn.addEventListener('click', () => {
+    toggleMaximizePane(Number(btn.dataset.paneMax));
   });
 });
 
@@ -1421,6 +1473,7 @@ async function init() {
       maxPane.maxBtn.textContent = '🗗';
     }
   }
+  syncViewButtonsState();
 
   window.api.pane.onCredentialsSubmitted(async (payload) => {
     if (!payload || !payload.password) return;

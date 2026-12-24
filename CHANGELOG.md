@@ -2,6 +2,12 @@
 
 Todas as mudanças notáveis do **RO Multi** serão documentadas neste arquivo.
 
+## [1.0.7] - 2026-12-24
+
+### Novidades
+- **Botões 1, 2, 3 e 4 na barra principal**: adicionados logo após os botões de Paisagem e Retrato para maximizar rapidamente cada aba, desmarcando os demais botões do mesmo conjunto.
+- **Atalhos para maximizar abas 1 a 4**: novos atalhos configuráveis nas Configurações (`Ctrl+Alt+1` a `Ctrl+Alt+4` por padrão) para maximizar ou restaurar cada aba.
+
 ## [1.0.6] - 2026-12-23
 
 ### Novidades

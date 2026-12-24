@@ -11,7 +11,11 @@ const DEFAULT_SHORTCUTS = {
   layoutGrid: 'Ctrl+Shift+1',
   layoutCols: 'Ctrl+Shift+2',
   openPasswords: 'Ctrl+Shift+P',
-  openSettings: 'Ctrl+Shift+S'
+  openSettings: 'Ctrl+Shift+S',
+  maximizePane1: 'Ctrl+Alt+1',
+  maximizePane2: 'Ctrl+Alt+2',
+  maximizePane3: 'Ctrl+Alt+3',
+  maximizePane4: 'Ctrl+Alt+4'
 };
 
 const DEFAULT_STATE = {

@@ -98,6 +98,10 @@
       shortcut_layoutCols: 'Layout Retrato (1×4)',
       shortcut_openPasswords: 'Abrir Gerenciador de Senhas',
       shortcut_openSettings: 'Abrir Configurações',
+      shortcut_maximizePane1: 'Maximizar/restaurar Aba 1',
+      shortcut_maximizePane2: 'Maximizar/restaurar Aba 2',
+      shortcut_maximizePane3: 'Maximizar/restaurar Aba 3',
+      shortcut_maximizePane4: 'Maximizar/restaurar Aba 4',
 
       settingsTrayTitle: 'Bandeja do sistema',
       settingsTrayDesc: 'Mantém todas as 4 abas ativas em segundo plano mesmo com a janela oculta. Para encerrar, clique com o botão direito no ícone da bandeja e escolha Sair.',
@@ -249,6 +253,10 @@
       shortcut_layoutCols: 'Portrait Layout (1×4)',
       shortcut_openPasswords: 'Open Password Manager',
       shortcut_openSettings: 'Open Settings',
+      shortcut_maximizePane1: 'Maximize/restore Tab 1',
+      shortcut_maximizePane2: 'Maximize/restore Tab 2',
+      shortcut_maximizePane3: 'Maximize/restore Tab 3',
+      shortcut_maximizePane4: 'Maximize/restore Tab 4',
 
       settingsTrayTitle: 'System tray',
       settingsTrayDesc: 'Keeps all 4 tabs active in the background even when the window is hidden. To quit, right-click the tray icon and choose Quit.',
@@ -400,6 +408,10 @@
       shortcut_layoutCols: 'Diseño Vertical (1×4)',
       shortcut_openPasswords: 'Abrir Gestor de Contraseñas',
       shortcut_openSettings: 'Abrir Configuración',
+      shortcut_maximizePane1: 'Maximizar/restaurar Pestaña 1',
+      shortcut_maximizePane2: 'Maximizar/restaurar Pestaña 2',
+      shortcut_maximizePane3: 'Maximizar/restaurar Pestaña 3',
+      shortcut_maximizePane4: 'Maximizar/restaurar Pestaña 4',
 
       settingsTrayTitle: 'Bandeja del sistema',
       settingsTrayDesc: 'Mantiene las 4 pestañas activas en segundo plano incluso con la ventana oculta. Para salir, haz clic derecho en el icono de la bandeja y elige Salir.',
