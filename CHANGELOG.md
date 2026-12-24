@@ -2,6 +2,11 @@
 
 Todas as mudanças notáveis do **RO Multi** serão documentadas neste arquivo.
 
+## [1.0.10] - 2026-12-24
+
+### Correções
+- **Tela preta no mapa do jogo (Windows)**: removidos os limites restritivos de heap V8 e limpeza/redução agressiva de cache em disco adicionados na `v1.0.8`, que podiam impedir o carregamento de texturas WebGL (ex.: Prontera) mantendo o mapa preto enquanto a interface ficava visível.
+
 ## [1.0.9] - 2026-12-24
 
 ### Correções

@@ -27,10 +27,6 @@ app.setPath('userData', path.join(app.getPath('appData'), 'ro-multi-browser'));
 app.commandLine.appendSwitch('disable-renderer-backgrounding');
 app.commandLine.appendSwitch('disable-background-timer-throttling');
 app.commandLine.appendSwitch('disable-backgrounding-occluded-windows');
-// Optimize memory & disk cache footprint across 4 simultaneous panes
-app.commandLine.appendSwitch('disk-cache-size', String(32 * 1024 * 1024));
-app.commandLine.appendSwitch('media-cache-size', String(16 * 1024 * 1024));
-app.commandLine.appendSwitch('js-flags', '--max-old-space-size=384');
 app.commandLine.appendSwitch('disable-features', 'MediaRouter,DialMediaRouteProvider,OptimizationHints,Translate');
 app.commandLine.appendSwitch('disable-component-update');
 
@@ -71,9 +67,6 @@ function registerPaneSessions() {
       type: 'frame',
       filePath: panePreloadPath
     });
-    if (!IS_SMOKE_TEST) {
-      paneSession.clearCache().catch(() => {});
-    }
   }
 }
 
