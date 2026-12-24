@@ -17,7 +17,7 @@ jobs:
         uses: actions/checkout@v4
 
       - name: Setup Java 17
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: 17
@@ -29,7 +29,7 @@ jobs:
 
       - name: Build Release APK
         working-directory: android
-        run: gradle :app:assembleRelease
+        run: gradle :app:assembleRelease --stacktrace
 
       - name: Prepare APK filename
         run: cp android/app/build/outputs/apk/release/app-release.apk RO-Multi-Android.apk

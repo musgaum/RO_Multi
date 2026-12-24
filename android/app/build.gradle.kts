@@ -11,8 +11,8 @@ android {
         applicationId = "com.musgaum.romulti"
         minSdk = 24
         targetSdk = 35
-        versionCode = 2
-        versionName = "1.0.8"
+        versionCode = 3
+        versionName = "1.0.9"
 
         ndk {
             abiFilters += listOf("arm64-v8a", "armeabi-v7a")
@@ -39,5 +39,5 @@ android {
 dependencies {
     implementation("androidx.core:core-ktx:1.15.0")
     implementation("androidx.appcompat:appcompat:1.7.0")
-    implementation("org.mozilla.geckoview:geckoview:162.0.20261218144139")
+    implementation("org.mozilla.geckoview:geckoview:136.0.20250317200840")
 }

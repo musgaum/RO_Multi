@@ -2,6 +2,11 @@
 
 Todas as mudanças notáveis do **RO Multi** serão documentadas neste arquivo.
 
+## [1.0.9] - 2026-12-24
+
+### Correções
+- **Build Android (`RO-Multi-Android.apk`)**: alinhada a versão do motor GeckoView (`136`) com o Android SDK 35 para gerar e publicar o `.apk` automaticamente na Release do GitHub.
+
 ## [1.0.8] - 2026-12-24
 
 ### Novidades
